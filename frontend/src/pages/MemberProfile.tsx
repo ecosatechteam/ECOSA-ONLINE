@@ -46,7 +46,7 @@ export default function MemberProfile(){
           ) : (
             <div
               role="img"
-              aria-label="Profile photo not yet uploaded"
+              aria-label={member.profilePhotoStatus === 'pending' ? 'Profile photo pending approval' : 'Profile photo not provided'}
               style={{
                 width: 112,
                 height: 112,
@@ -60,7 +60,7 @@ export default function MemberProfile(){
                 flexShrink: 0,
               }}
             >
-              {member.profilePhotoStatus === 'pending' ? 'Photo pending approval' : 'No photo yet'}
+              {member.profilePhotoStatus === 'pending' ? 'Photo pending approval' : 'Photo not provided'}
             </div>
           )}
           <div>
