@@ -438,13 +438,131 @@ select:focus {
   display: block;
 }
 
+.payment-route-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+
+.payment-route-option {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  min-height: 220px;
+}
+
+.payment-route-option .payment-option-logo {
+  flex: 0 1 auto;
+  height: 88px;
+}
+
+.payment-route-option strong {
+  color: #173f68;
+  font-size: 1.05rem;
+}
+
+.payment-route-option > span:last-child {
+  color: #5d6b7b;
+}
+
+.payment-route-option.active {
+  background: #eef4ff;
+  color: #173f68;
+}
+
+.payment-route-option.active strong,
+.payment-route-option.active > span:last-child {
+  color: #173f68;
+}
+
+.quick-checkout-logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 88px;
+}
+
+.quick-checkout-logos img {
+  width: calc(50% - 6px);
+  height: 100%;
+  object-fit: contain;
+}
+
+.gateway-options .payment-option {
+  min-height: 130px;
+}
+
+.payment-details-form {
+  margin-top: 24px;
+}
+
+.bank-transfer-instructions {
+  padding: 20px;
+  border: 1px solid #d5e0ef;
+  border-radius: 16px;
+  background: #f7faff;
+  line-height: 1.7;
+}
+
+.bank-transfer-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.bank-transfer-brand h3 {
+  margin: 0;
+  color: #173f68;
+}
+
+.bank-transfer-logo {
+  width: 120px;
+  max-height: 64px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.bank-transfer-account {
+  font-size: 1.1rem;
+}
+
+.bank-transfer-instructions ol {
+  padding-left: 24px;
+}
+
+.bank-transfer-instructions li + li {
+  margin-top: 8px;
+}
+
+.bank-transfer-manual-note {
+  padding: 12px;
+  border-left: 4px solid #f0bf37;
+  background: #fff;
+}
+
 @media (max-width: 640px) {
   .payment-options {
     grid-template-columns: 1fr;
   }
 
+  .payment-route-options {
+    grid-template-columns: 1fr;
+  }
+
   .payment-option {
     min-height: 160px;
+  }
+
+  .payment-route-option {
+    min-height: 190px;
+  }
+
+  .bank-transfer-brand {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 
