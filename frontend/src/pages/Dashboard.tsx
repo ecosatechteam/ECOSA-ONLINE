@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isValidPhoneNumber } from 'react-phone-number-input'
 import PhoneNumberInput from '../components/PhoneNumberInput'
+import MemberPhotoEditor from '../components/MemberPhotoEditor'
 import {
   addPost,
   addResource,
@@ -31,6 +32,7 @@ import {
   adminLogout,
   recordManualPayment,
   readProfilePhotoFile,
+  saveEditedMemberPhoto,
   syncBuiltInHeroSlides,
   updateHeroSlide,
 } from '../services/mockService'
@@ -498,7 +500,6 @@ export default function Dashboard() {
 
     setViewingMemberId(id)
     setProfilePhotoPreview(null)
-    if (member.profilePhotoStatus !== 'pending' && member.profilePhotoStatus !== 'rejected') return
     if (!member.profilePhotoUrl && !member.pendingProfilePhotoDataUrl) return
 
     setLoadingProfilePhotoId(id)
@@ -517,11 +518,23 @@ export default function Dashboard() {
     setSavingProfilePhotoId(id)
     try {
       await updateMemberPhotoApproval(id, approved)
-      setProfilePhotoPreview(null)
       await loadData()
       alert(approved ? 'Profile photo approved and now visible on the member profile.' : 'Profile photo rejected.')
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Unable to update photo approval.')
+    } finally {
+      setSavingProfilePhotoId('')
+    }
+  }
+
+  const handleMemberPhotoEdit = async (member: any, photoDataUrl: string) => {
+    const id = memberKey(member)
+    setSavingProfilePhotoId(id)
+    try {
+      await saveEditedMemberPhoto(id, photoDataUrl)
+      setProfilePhotoPreview({ memberId: id, url: photoDataUrl })
+      await loadData()
+      alert('Edited photo saved and sent for approval. It will remain private until approved.')
     } finally {
       setSavingProfilePhotoId('')
     }
@@ -1114,42 +1127,20 @@ export default function Dashboard() {
                                     : member.profilePhotoStatus === 'rejected'
                                       ? 'rejected'
                                       : member.profilePhotoUrl ? 'pending' : 'none'
-                                const photoStatusLabel = {
-                                  none: 'Not provided',
-                                  pending: 'Awaiting approval',
-                                  approved: 'Approved',
-                                  rejected: 'Rejected',
-                                }[photoStatus] || 'Not provided'
                                 const photoPreview = member.profilePhotoStatus === 'approved'
                                   ? member.profilePhotoUrl
                                   : profilePhotoPreview?.memberId === id ? profilePhotoPreview.url : ''
-                                const photoNeedsReview = photoStatus === 'pending' || photoStatus === 'rejected'
                                 return (
-                                  <section className="card" aria-label="Profile photo review" style={{ marginBottom: 16 }}>
-                                    <h4>Profile photo</h4>
-                                    <p><strong>Status:</strong> {photoStatusLabel}</p>
-                                    {photoStatus === 'none' && <p className="muted">Photo not provided.</p>}
-                                    {photoPreview && (
-                                      <img src={photoPreview} alt={`${member.name || 'Member'} profile photo`} style={{ width: 88, height: 88, marginBottom: 8, borderRadius: '50%', objectFit: 'cover' }} />
-                                    )}
-                                    {photoNeedsReview && (
-                                      <div>
-                                        <p className="muted">
-                                          {loadingProfilePhotoId === id ? 'Loading photo for review...' : 'This photo is not visible on the public profile until approved.'}
-                                        </p>
-                                        <div className="dashboard-actions">
-                                          <button className="btn" type="button" disabled={savingProfilePhotoId === id || !photoPreview} onClick={() => handleMemberPhotoApproval(member, true)}>
-                                            {savingProfilePhotoId === id ? 'Saving...' : 'Approve photo'}
-                                          </button>
-                                          {photoStatus === 'pending' && (
-                                            <button className="btn secondary" type="button" disabled={savingProfilePhotoId === id} onClick={() => handleMemberPhotoApproval(member, false)}>
-                                              Reject photo
-                                            </button>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )}
-                                  </section>
+                                  <MemberPhotoEditor
+                                    memberName={member.name || 'Member'}
+                                    status={photoStatus}
+                                    photoDataUrl={photoPreview}
+                                    loading={loadingProfilePhotoId === id}
+                                    saving={savingProfilePhotoId === id}
+                                    onApprove={() => handleMemberPhotoApproval(member, true)}
+                                    onDecline={() => handleMemberPhotoApproval(member, false)}
+                                    onSaveEdits={(photoDataUrl) => handleMemberPhotoEdit(member, photoDataUrl)}
+                                  />
                                 )
                               })()}
                               <dl className="dashboard-member-details-grid">

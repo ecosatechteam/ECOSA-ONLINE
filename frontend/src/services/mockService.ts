@@ -546,6 +546,29 @@ export async function updateMemberPhotoApproval(memberId: string, approved: bool
   }
 }
 
+export async function saveEditedMemberPhoto(memberId: string, profilePhotoDataUrl: string) {
+  try {
+    const result = await api(`/members/${encodeURIComponent(memberId)}/profile-photo`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profilePhotoDataUrl }),
+    })
+    return resolveMemberPhotoUrl(result, true)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
+    const list = read('ecosa_members')
+    const member = list.find((item: any) =>
+      String(item.id || item._id || item.membershipNumber || item.email) === memberId
+    )
+    if (!member) throw new Error('Member not found in local storage')
+    member.profilePhotoStatus = 'pending'
+    member.pendingProfilePhotoDataUrl = profilePhotoDataUrl
+    member.profilePhotoUrl = ''
+    write('ecosa_members', list)
+    return member
+  }
+}
+
 export async function confirmPayment(paymentId: string, reference?: string) {
   try {
     return await api(`/payments/${encodeURIComponent(paymentId)}/confirm`, {

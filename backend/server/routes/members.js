@@ -309,6 +309,27 @@ router.patch('/:id/profile-photo/approval', authMiddleware, async (req, res) => 
   }
 })
 
+router.patch('/:id/profile-photo', authMiddleware, async (req, res) => {
+  try {
+    const { photo, error } = parseProfilePhoto(req.body?.profilePhotoDataUrl)
+    if (error) return res.status(400).json({ message: error })
+    if (!photo) return res.status(400).json({ message: 'Provide an edited profile photo' })
+
+    const member = await findMemberByProfilePhotoId(String(req.params.id || ''))
+    if (!member) return res.status(404).json({ message: 'Member not found' })
+
+    applyProfilePhoto(member, photo)
+    if (isDbConnected()) await member.save()
+    else {
+      member.profilePhotoData = photo.content.toString('base64')
+      upsertMember(member)
+    }
+    return res.json(publicMember(member, true))
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to save edited profile photo' })
+  }
+})
+
 router.patch('/:id', authMiddleware, async (req, res) => {
   try {
     const memberId = String(req.params.id || '')
