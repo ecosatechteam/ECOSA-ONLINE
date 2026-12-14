@@ -309,6 +309,21 @@ router.patch('/:id/profile-photo/approval', authMiddleware, async (req, res) => 
   }
 })
 
+router.patch('/:id/profile-photo/unpublish', authMiddleware, async (req, res) => {
+  try {
+    const member = await findMemberByProfilePhotoId(String(req.params.id || ''))
+    if (!member || !member.profilePhotoMime || !member.profilePhotoData) {
+      return res.status(404).json({ message: 'Profile photo not found' })
+    }
+    member.profilePhotoStatus = 'unpublished'
+    if (isDbConnected()) await member.save()
+    else upsertMember(member)
+    return res.json(publicMember(member, true))
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to unpublish profile photo' })
+  }
+})
+
 router.patch('/:id/profile-photo', authMiddleware, async (req, res) => {
   try {
     const { photo, error } = parseProfilePhoto(req.body?.profilePhotoDataUrl)

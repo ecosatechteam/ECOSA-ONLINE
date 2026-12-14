@@ -16,7 +16,7 @@ export type Member = {
   profilePhotoUrl?: string
   profilePhotoDataUrl?: string
   pendingProfilePhotoDataUrl?: string
-  profilePhotoStatus?: 'none' | 'pending' | 'approved' | 'rejected'
+  profilePhotoStatus?: 'none' | 'pending' | 'approved' | 'rejected' | 'unpublished'
   removeProfilePhoto?: boolean
   membershipNumber?: string
   registeredAt?: string
@@ -541,6 +541,27 @@ export async function updateMemberPhotoApproval(memberId: string, approved: bool
       member.profilePhotoUrl = member.pendingProfilePhotoDataUrl
       delete member.pendingProfilePhotoDataUrl
     }
+    write('ecosa_members', list)
+    return member
+  }
+}
+
+export async function unpublishMemberPhoto(memberId: string) {
+  try {
+    const result = await api(`/members/${encodeURIComponent(memberId)}/profile-photo/unpublish`, {
+      method: 'PATCH',
+    })
+    return resolveMemberPhotoUrl(result, true)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
+    const list = read('ecosa_members')
+    const member = list.find((item: any) =>
+      String(item.id || item._id || item.membershipNumber || item.email) === memberId
+    )
+    if (!member || (!member.profilePhotoUrl && !member.pendingProfilePhotoDataUrl)) {
+      throw new Error('Profile photo not found in local storage')
+    }
+    member.profilePhotoStatus = 'unpublished'
     write('ecosa_members', list)
     return member
   }

@@ -11,7 +11,7 @@ const memberSchema = new mongoose.Schema({
   employment: { type: String, default: '' },
   profilePhotoData: { type: Buffer, select: false },
   profilePhotoMime: { type: String, default: '', select: false },
-  profilePhotoStatus: { type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' },
+  profilePhotoStatus: { type: String, enum: ['none', 'pending', 'approved', 'rejected', 'unpublished'], default: 'none' },
   hasBusiness: { type: Boolean, default: false },
   businessName: { type: String, default: '' },
   businessDescription: { type: String, default: '' },

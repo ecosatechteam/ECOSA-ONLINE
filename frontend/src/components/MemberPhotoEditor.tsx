@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-type PhotoStatus = 'none' | 'pending' | 'approved' | 'rejected'
+type PhotoStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'unpublished'
 
 type Adjustments = {
   zoom: number
@@ -22,6 +22,7 @@ type Props = {
   saving: boolean
   onApprove: () => void
   onDecline: () => void
+  onUnpublish: () => void
   onSaveEdits: (photoDataUrl: string) => Promise<void>
 }
 
@@ -80,11 +81,13 @@ export default function MemberPhotoEditor({
   saving,
   onApprove,
   onDecline,
+  onUnpublish,
   onSaveEdits,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [editing, setEditing] = useState(false)
+  const [viewingPhoto, setViewingPhoto] = useState(false)
   const [adjustments, setAdjustments] = useState(initialAdjustments)
   const [error, setError] = useState('')
 
@@ -150,6 +153,7 @@ export default function MemberPhotoEditor({
     pending: 'Awaiting approval',
     approved: 'Approved',
     rejected: 'Declined',
+    unpublished: 'Unpublished',
   }[status]
 
   return (
@@ -160,6 +164,36 @@ export default function MemberPhotoEditor({
       {loading && <p className="muted">Loading photo for review...</p>}
       {!loading && photoDataUrl && (
         <div>
+          {viewingPhoto && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${memberName} profile photo`}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1100,
+                display: 'grid',
+                placeItems: 'center',
+                padding: 24,
+                background: 'rgba(15, 23, 42, 0.88)',
+              }}
+            >
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={() => setViewingPhoto(false)}
+                style={{ position: 'absolute', top: 20, right: 20 }}
+              >
+                Close photo
+              </button>
+              <img
+                src={photoDataUrl}
+                alt={`${memberName} profile photo`}
+                style={{ maxWidth: '90vw', maxHeight: '85vh', objectFit: 'contain' }}
+              />
+            </div>
+          )}
           {editing ? (
             <canvas
               ref={canvasRef}
@@ -174,7 +208,11 @@ export default function MemberPhotoEditor({
             />
           )}
           {status !== 'approved' && (
-            <p className="muted">This photo is not visible on the public profile until approved.</p>
+            <p className="muted">
+              {status === 'unpublished'
+                ? 'This photo is hidden from the public profile until published.'
+                : 'This photo is not visible on the public profile until approved.'}
+            </p>
           )}
           {editing && (
             <div className="dashboard-inline-row">
@@ -226,9 +264,16 @@ export default function MemberPhotoEditor({
               </>
             ) : (
               <>
+                <button className="btn secondary" type="button" onClick={() => setViewingPhoto(true)}>View photo</button>
                 <button className="btn secondary" type="button" onClick={() => { setEditing(true); setAdjustments(initialAdjustments); setError('') }}>Edit photo</button>
+                {status === 'approved' && (
+                  <button className="btn secondary" type="button" disabled={saving} onClick={onUnpublish}>Unpublish photo</button>
+                )}
                 {(status === 'pending' || status === 'rejected') && (
                   <button className="btn" type="button" disabled={saving || !image} onClick={onApprove}>Approve photo</button>
+                )}
+                {status === 'unpublished' && (
+                  <button className="btn" type="button" disabled={saving || !image} onClick={onApprove}>Publish photo</button>
                 )}
                 {status === 'pending' && (
                   <button className="btn secondary" type="button" disabled={saving} onClick={onDecline}>Decline photo</button>

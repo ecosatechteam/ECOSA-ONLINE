@@ -33,6 +33,7 @@ import {
   recordManualPayment,
   readProfilePhotoFile,
   saveEditedMemberPhoto,
+  unpublishMemberPhoto,
   syncBuiltInHeroSlides,
   updateHeroSlide,
 } from '../services/mockService'
@@ -535,6 +536,21 @@ export default function Dashboard() {
       setProfilePhotoPreview({ memberId: id, url: photoDataUrl })
       await loadData()
       alert('Edited photo saved and sent for approval. It will remain private until approved.')
+    } finally {
+      setSavingProfilePhotoId('')
+    }
+  }
+
+  const handleMemberPhotoUnpublish = async (member: any) => {
+    if (!window.confirm(`Unpublish ${member.name || 'this member'}'s profile photo? It will no longer appear on the public profile.`)) return
+    const id = memberKey(member)
+    setSavingProfilePhotoId(id)
+    try {
+      await unpublishMemberPhoto(id)
+      await loadData()
+      alert('Profile photo unpublished and hidden from the public profile.')
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to unpublish profile photo.')
     } finally {
       setSavingProfilePhotoId('')
     }
@@ -1126,10 +1142,10 @@ export default function Dashboard() {
                                     ? 'approved'
                                     : member.profilePhotoStatus === 'rejected'
                                       ? 'rejected'
-                                      : member.profilePhotoUrl ? 'pending' : 'none'
-                                const photoPreview = member.profilePhotoStatus === 'approved'
-                                  ? member.profilePhotoUrl
-                                  : profilePhotoPreview?.memberId === id ? profilePhotoPreview.url : ''
+                                      : member.profilePhotoStatus === 'unpublished'
+                                        ? 'unpublished'
+                                        : member.profilePhotoUrl ? 'pending' : 'none'
+                                const photoPreview = profilePhotoPreview?.memberId === id ? profilePhotoPreview.url : ''
                                 return (
                                   <MemberPhotoEditor
                                     memberName={member.name || 'Member'}
@@ -1139,6 +1155,7 @@ export default function Dashboard() {
                                     saving={savingProfilePhotoId === id}
                                     onApprove={() => handleMemberPhotoApproval(member, true)}
                                     onDecline={() => handleMemberPhotoApproval(member, false)}
+                                    onUnpublish={() => handleMemberPhotoUnpublish(member)}
                                     onSaveEdits={(photoDataUrl) => handleMemberPhotoEdit(member, photoDataUrl)}
                                   />
                                 )
