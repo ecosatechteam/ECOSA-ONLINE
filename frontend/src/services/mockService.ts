@@ -15,6 +15,8 @@ export type Member = {
   yearOfCompletion?: string
   profilePhotoUrl?: string
   profilePhotoDataUrl?: string
+  pendingProfilePhotoDataUrl?: string
+  profilePhotoStatus?: 'none' | 'pending' | 'approved' | 'rejected'
   removeProfilePhoto?: boolean
   membershipNumber?: string
   registeredAt?: string
@@ -31,6 +33,30 @@ export async function readProfilePhotoFile(file: File): Promise<string> {
     throw new Error('Profile photo must be 2 MB or smaller.')
   }
   return readFileAsDataUrl(file)
+}
+
+export async function getMemberProfilePhotoPreview(member: Member): Promise<string> {
+  const localPhoto = member.pendingProfilePhotoDataUrl || member.profilePhotoDataUrl
+  if (localPhoto) return localPhoto
+  if (!member.profilePhotoUrl) throw new Error('Profile photo is not available for review')
+  if (member.profilePhotoUrl.startsWith('data:')) return member.profilePhotoUrl
+
+  const headers = new Headers()
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(member.profilePhotoUrl, { headers })
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    throw new Error(result?.message || 'Unable to load profile photo for review')
+  }
+
+  const photoBlob = await response.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(new Error('Unable to read profile photo'))
+    reader.readAsDataURL(photoBlob)
+  })
 }
 
 export type Chapter = {
@@ -373,7 +399,7 @@ export async function getMembers() {
     const result = await api('/members')
     const localMembers = read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
     if (!Array.isArray(result) || !result.length) return localMembers.map(resolveMemberPhotoUrl)
-    if (result.length >= localMembers.length) return result.map(resolveMemberPhotoUrl)
+    if (result.length >= localMembers.length) return result.map((member: any) => resolveMemberPhotoUrl(member))
 
     const serverMembers = new Map(result.map((member: any) => [
       member.membershipNumber || member.id,
@@ -387,32 +413,40 @@ export async function getMembers() {
     return [
       ...reconciledMembers,
       ...result.filter((member: any) => !localIds.has(member.membershipNumber || member.id)),
-    ].map(resolveMemberPhotoUrl)
+    ].map((member: any) => resolveMemberPhotoUrl(member))
   } catch {
     return read('ecosa_members')
       .filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
-      .map(resolveMemberPhotoUrl)
+      .map((member: any) => resolveMemberPhotoUrl(member))
   }
 }
 
-function resolveMemberPhotoUrl(member: any) {
-  if (!member.profilePhotoUrl || member.profilePhotoUrl.startsWith('data:')) return member
+function resolveMemberPhotoUrl(member: any, includeUnapprovedPhoto = false) {
+  const resolvedMember = { ...member }
+  if (!resolvedMember.profilePhotoStatus && resolvedMember.profilePhotoUrl) {
+    resolvedMember.profilePhotoStatus = 'pending'
+  }
+  if (!includeUnapprovedPhoto && resolvedMember.profilePhotoStatus !== 'approved') {
+    delete resolvedMember.profilePhotoUrl
+    delete resolvedMember.pendingProfilePhotoDataUrl
+  }
+  if (!resolvedMember.profilePhotoUrl || resolvedMember.profilePhotoUrl.startsWith('data:')) return resolvedMember
   const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'
   const apiOrigin = new URL(`${apiBase.replace(/\/+$/, '')}/`, window.location.origin)
   return {
-    ...member,
-    profilePhotoUrl: new URL(member.profilePhotoUrl, apiOrigin).href,
+    ...resolvedMember,
+    profilePhotoUrl: new URL(resolvedMember.profilePhotoUrl, apiOrigin).href,
   }
 }
 
 export async function getAllMembers() {
   try {
     const result = await api('/members?all=true')
-    if (Array.isArray(result) && result.length) return result.map(resolveMemberPhotoUrl)
-    return read('ecosa_members').map(resolveMemberPhotoUrl)
+    if (Array.isArray(result) && result.length) return result.map((member: any) => resolveMemberPhotoUrl(member, true))
+    return read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true))
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
-    return read('ecosa_members').map(resolveMemberPhotoUrl)
+    return read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true))
   }
 }
 export async function saveMember(m: Member) {
@@ -422,14 +456,20 @@ export async function saveMember(m: Member) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(m),
     })
-    return resolveMemberPhotoUrl(result)
+    return resolveMemberPhotoUrl(result, true)
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    const localMember = {
-      ...m,
-      profilePhotoUrl: m.profilePhotoDataUrl || m.profilePhotoUrl || existing?.profilePhotoUrl || '',
+    const localMember = { ...m }
+    if (m.profilePhotoDataUrl) {
+      localMember.profilePhotoStatus = 'pending'
+      localMember.pendingProfilePhotoDataUrl = m.profilePhotoDataUrl
+      delete localMember.profilePhotoUrl
+    } else {
+      localMember.profilePhotoStatus = existing?.profilePhotoStatus || m.profilePhotoStatus || 'none'
+      if (existing?.profilePhotoUrl) localMember.profilePhotoUrl = existing.profilePhotoUrl
+      if (existing?.pendingProfilePhotoDataUrl) localMember.pendingProfilePhotoDataUrl = existing.pendingProfilePhotoDataUrl
     }
     delete localMember.profilePhotoDataUrl
     delete localMember.removeProfilePhoto
@@ -450,7 +490,7 @@ export async function updateMember(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
-    return resolveMemberPhotoUrl(result)
+    return resolveMemberPhotoUrl(result, true)
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
@@ -465,10 +505,44 @@ export async function updateMember(
     if (duplicate) throw new Error('Another member already uses this email address')
     const { profilePhotoDataUrl, removeProfilePhoto, ...updates } = data.member
     Object.assign(existing, updates)
-    if (removeProfilePhoto) existing.profilePhotoUrl = ''
-    else if (profilePhotoDataUrl) existing.profilePhotoUrl = profilePhotoDataUrl
+    if (removeProfilePhoto) {
+      existing.profilePhotoUrl = ''
+      existing.profilePhotoStatus = 'none'
+      delete existing.pendingProfilePhotoDataUrl
+    } else if (profilePhotoDataUrl) {
+      existing.profilePhotoStatus = 'pending'
+      existing.pendingProfilePhotoDataUrl = profilePhotoDataUrl
+      existing.profilePhotoUrl = ''
+    }
     write('ecosa_members', list)
     return existing
+  }
+}
+
+export async function updateMemberPhotoApproval(memberId: string, approved: boolean) {
+  try {
+    const result = await api(`/members/${encodeURIComponent(memberId)}/profile-photo/approval`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved }),
+    })
+    return resolveMemberPhotoUrl(result, true)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
+    const list = read('ecosa_members')
+    const member = list.find((item: any) =>
+      String(item.id || item._id || item.membershipNumber || item.email) === memberId
+    )
+    if (!member || !member.pendingProfilePhotoDataUrl) {
+      throw new Error('Pending profile photo not found in local storage')
+    }
+    member.profilePhotoStatus = approved ? 'approved' : 'rejected'
+    if (approved) {
+      member.profilePhotoUrl = member.pendingProfilePhotoDataUrl
+      delete member.pendingProfilePhotoDataUrl
+    }
+    write('ecosa_members', list)
+    return member
   }
 }
 
@@ -550,7 +624,16 @@ export async function registerMember(m: any) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    const localMember = { ...m, profilePhotoUrl: m.profilePhotoDataUrl || m.profilePhotoUrl || existing?.profilePhotoUrl || '' }
+    const localMember = { ...m }
+    if (m.profilePhotoDataUrl) {
+      localMember.profilePhotoStatus = 'pending'
+      localMember.pendingProfilePhotoDataUrl = m.profilePhotoDataUrl
+      delete localMember.profilePhotoUrl
+    } else {
+      localMember.profilePhotoStatus = existing?.profilePhotoStatus || m.profilePhotoStatus || 'none'
+      if (existing?.profilePhotoUrl) localMember.profilePhotoUrl = existing.profilePhotoUrl
+      if (existing?.pendingProfilePhotoDataUrl) localMember.pendingProfilePhotoDataUrl = existing.pendingProfilePhotoDataUrl
+    }
     delete localMember.profilePhotoDataUrl
     delete localMember.removeProfilePhoto
     if (existing) Object.assign(existing, localMember)
@@ -679,6 +762,19 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Unable to read photo'))
     reader.readAsDataURL(file)
   })
+}
+
+export async function resolveMemberPhotoPreview(member: Member, includeUnapprovedPhoto = false) {
+  const resolved = resolveMemberPhotoUrl(member, includeUnapprovedPhoto)
+  if (!includeUnapprovedPhoto && resolved.profilePhotoStatus !== 'approved') {
+    throw new Error('This profile photo is not approved for public display')
+  }
+  if (resolved.profilePhotoUrl?.startsWith('data:')) return resolved.profilePhotoUrl
+  if (resolved.profilePhotoUrl) return resolved.profilePhotoUrl
+  if (member.profilePhotoDataUrl || member.pendingProfilePhotoDataUrl) {
+    return member.profilePhotoDataUrl || member.pendingProfilePhotoDataUrl || ''
+  }
+  throw new Error('Profile photo is not available')
 }
 
 export async function addHeroSlide(file: File): Promise<HeroSlide> {

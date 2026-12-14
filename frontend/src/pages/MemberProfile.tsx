@@ -37,12 +37,31 @@ export default function MemberProfile(){
     <div className="page-stack">
       <section className="card section-hero">
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
-          {member.profilePhotoUrl && (
+          {member.profilePhotoStatus === 'approved' && member.profilePhotoUrl ? (
             <img
               src={member.profilePhotoUrl}
               alt={`${member.name}'s profile`}
               style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
             />
+          ) : (
+            <div
+              role="img"
+              aria-label="Profile photo not yet uploaded"
+              style={{
+                width: 112,
+                height: 112,
+                borderRadius: '50%',
+                display: 'grid',
+                placeItems: 'center',
+                background: '#eef2f7',
+                color: '#64748b',
+                textAlign: 'center',
+                fontSize: 13,
+                flexShrink: 0,
+              }}
+            >
+              {member.profilePhotoStatus === 'pending' ? 'Photo pending approval' : 'No photo yet'}
+            </div>
           )}
           <div>
             <span className="eyebrow">Alumni profile</span>

@@ -70,15 +70,19 @@ function parseProfilePhoto(dataUrl) {
   return { photo: { mime: match[1], content } }
 }
 
-function publicMember(member) {
+function publicMember(member, includeAdminFields = false) {
   const result = member.toObject ? member.toObject() : { ...member }
   const hasPhoto = Boolean(result.profilePhotoMime)
+  let photoStatus = result.profilePhotoStatus || 'none'
   const photoId = result.membershipNumber || result.id || result._id
+  if (hasPhoto && photoStatus === 'none') photoStatus = 'pending'
   delete result.profilePhotoData
   delete result.profilePhotoMime
   delete result.profilePhotoDataUrl
   delete result.removeProfilePhoto
-  if (hasPhoto && photoId) {
+  if (includeAdminFields || photoStatus === 'approved') result.profilePhotoStatus = photoStatus
+  else delete result.profilePhotoStatus
+  if (hasPhoto && photoId && (photoStatus === 'approved' || includeAdminFields)) {
     result.profilePhotoUrl = `/api/members/${encodeURIComponent(String(photoId))}/profile-photo`
   } else {
     delete result.profilePhotoUrl
@@ -90,6 +94,7 @@ function applyProfilePhoto(member, photo) {
   if (!photo) return
   member.profilePhotoData = photo.content
   member.profilePhotoMime = photo.mime
+  member.profilePhotoStatus = 'pending'
 }
 
 function findMemberByProfilePhotoId(id) {
@@ -136,10 +141,16 @@ router.get('/:id/profile-photo', async (req, res) => {
     if (!member || !member.profilePhotoMime || !member.profilePhotoData) {
       return res.status(404).json({ message: 'Profile photo not found' })
     }
-    const content = Buffer.isBuffer(member.profilePhotoData)
-      ? member.profilePhotoData
-      : Buffer.from(String(member.profilePhotoData), 'base64')
-    res.type(member.profilePhotoMime).set('Cache-Control', 'no-cache').send(content)
+    const sendPhoto = () => {
+      const content = Buffer.isBuffer(member.profilePhotoData)
+        ? member.profilePhotoData
+        : Buffer.from(String(member.profilePhotoData), 'base64')
+      res.type(member.profilePhotoMime).set('Cache-Control', 'no-cache').send(content)
+    }
+    if (member.profilePhotoStatus !== 'approved') {
+      return authMiddleware(req, res, sendPhoto)
+    }
+    sendPhoto()
   } catch (err) {
     res.status(500).json({ message: 'Failed to load profile photo' })
   }
@@ -174,7 +185,7 @@ router.get('/', (req, res, next) => {
         : listMembers().filter((member) => member.paymentStatus === 'paid' || member.membershipNumber)
     const storedIds = new Set(storedMembers.map((member) => member.id || member.membershipNumber || String(member._id)))
     const rosterMembers = defaultMembers.filter((member) => !storedIds.has(member.id))
-    const result = [...storedMembers, ...rosterMembers].map(publicMember)
+    const result = [...storedMembers, ...rosterMembers].map((member) => publicMember(member, allMembersRequested))
     res.json(result)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch members' })
@@ -248,7 +259,7 @@ router.post('/', authMiddleware, async (req, res) => {
       } catch (err) {
         // fall back to memory store
       }
-      return res.json(publicMember(existing))
+      return res.json(publicMember(existing, true))
     }
 
     const memberData = { ...req.body }
@@ -261,7 +272,7 @@ router.post('/', authMiddleware, async (req, res) => {
         ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
         _id: req.body.id || Date.now().toString(),
       }
-      return res.status(201).json(publicMember(upsertMember(localMember)))
+      return res.status(201).json(publicMember(upsertMember(localMember), true))
     }
     try {
       await member.save()
@@ -271,11 +282,30 @@ router.post('/', authMiddleware, async (req, res) => {
         ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
         _id: req.body.id || Date.now().toString(),
       }
-      return res.status(201).json(publicMember(upsertMember(localMember)))
+      return res.status(201).json(publicMember(upsertMember(localMember), true))
     }
-    res.status(201).json(publicMember(member))
+    res.status(201).json(publicMember(member, true))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update member' })
+  }
+})
+
+router.patch('/:id/profile-photo/approval', authMiddleware, async (req, res) => {
+  try {
+    if (typeof req.body?.approved !== 'boolean') {
+      return res.status(400).json({ message: 'Provide an approved boolean value' })
+    }
+
+    const member = await findMemberByProfilePhotoId(String(req.params.id || ''))
+    if (!member || !member.profilePhotoMime || !member.profilePhotoData) {
+      return res.status(404).json({ message: 'Profile photo not found' })
+    }
+    member.profilePhotoStatus = req.body.approved ? 'approved' : 'rejected'
+    if (isDbConnected()) await member.save()
+    else upsertMember(member)
+    return res.json(publicMember(member, true))
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update profile photo approval' })
   }
 })
 
@@ -345,9 +375,11 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     if (photo) {
       editableFields.profilePhotoData = photo.content
       editableFields.profilePhotoMime = photo.mime
+      editableFields.profilePhotoStatus = 'pending'
     } else if (updates.removeProfilePhoto === true) {
       editableFields.profilePhotoData = null
       editableFields.profilePhotoMime = ''
+      editableFields.profilePhotoStatus = 'none'
     }
 
     if (dbConnected) {
@@ -358,13 +390,17 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       })
       Object.assign(record, editableFields)
       await record.save()
-      return res.json(publicMember(record))
+      return res.json(publicMember(record, true))
     }
 
     const record = { ...(member || rosterMember), ...editableFields }
-    if (photo) record.profilePhotoData = photo.content.toString('base64')
+    if (photo) {
+      record.profilePhotoData = photo.content.toString('base64')
+      record.profilePhotoStatus = 'pending'
+    }
+    if (updates.removeProfilePhoto === true) delete record.profilePhotoData
     upsertMember(record)
-    return res.json(publicMember(record))
+    return res.json(publicMember(record, true))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update member information' })
   }
