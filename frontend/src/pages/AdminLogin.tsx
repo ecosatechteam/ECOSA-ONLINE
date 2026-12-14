@@ -1,12 +1,12 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { adminGuestLogin, requestAdminPasswordReset } from '../services/mockService'
+import { adminLogin, requestAdminPasswordReset } from '../services/mockService'
 
 const ADMIN_EMAIL = 'ecosaadmin@gmail.com'
 
 export default function AdminLogin() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(ADMIN_EMAIL)
   const [password, setPassword] = useState('')
   const [resetMode, setResetMode] = useState(false)
   const [message, setMessage] = useState('')
@@ -23,11 +23,11 @@ export default function AdminLogin() {
         await requestAdminPasswordReset(email || ADMIN_EMAIL)
         setMessage('If the admin email is configured, a password reset link has been sent.')
       } else {
-        adminGuestLogin()
+        await adminLogin(email || ADMIN_EMAIL, password)
         navigate('/dashboard', { replace: true })
       }
-    } catch {
-      setError('Unable to send the reset link right now.')
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to complete the request.')
     } finally {
       setBusy(false)
     }
@@ -52,6 +52,7 @@ export default function AdminLogin() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="Enter admin email"
+            required
           />
 
           {!resetMode && (
@@ -63,6 +64,7 @@ export default function AdminLogin() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Enter admin password"
+                required
               />
             </>
           )}

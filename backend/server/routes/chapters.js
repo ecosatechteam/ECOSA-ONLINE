@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
-const { clone, listChapters, upsertChapter, removeChapter } = require('../utils/store')
+const { listChapters, upsertChapter, removeChapter } = require('../utils/store')
+const { listManagedContent, saveManagedContent, deleteManagedContent } = require('../utils/managedContent')
 const authMiddleware = require('../middleware/auth')
 
 const defaultChapters = [
@@ -23,8 +24,8 @@ function seedChapters() {
 
 router.get('/', async (req, res) => {
   try {
-    seedChapters()
-    res.json(clone(listChapters()))
+    const chapters = await listManagedContent('chapters', defaultChapters, seedChapters, listChapters)
+    res.json(chapters)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch chapters' })
   }
@@ -37,8 +38,8 @@ router.post('/', authMiddleware, async (req, res) => {
       id: req.body.id || `chap_${Date.now()}`,
       members: Number(req.body.members || 0)
     }
-    upsertChapter(chapter)
-    res.status(201).json(chapter)
+    const savedChapter = await saveManagedContent('chapters', defaultChapters, chapter, upsertChapter)
+    res.status(201).json(savedChapter)
   } catch (err) {
     res.status(500).json({ message: 'Failed to save chapter' })
   }
@@ -51,8 +52,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
       id: req.params.id,
       members: Number(req.body.members || 0)
     }
-    upsertChapter(chapter)
-    res.json(chapter)
+    const savedChapter = await saveManagedContent('chapters', defaultChapters, chapter, upsertChapter)
+    res.json(savedChapter)
   } catch (err) {
     res.status(500).json({ message: 'Failed to update chapter' })
   }
@@ -60,7 +61,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    removeChapter(req.params.id)
+    await deleteManagedContent('chapters', defaultChapters, req.params.id, removeChapter)
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete chapter' })

@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken')
 
-const JWT_SECRET = process.env.JWT_SECRET || 'ecosa-dev-secret'
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'ecosa-dev-secret')
 
 function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization || ''
@@ -8,16 +8,6 @@ function authMiddleware(req, res, next) {
 
   if (!token) {
     return res.status(401).json({ message: 'Unauthorized' })
-  }
-
-  if (token === 'guest-dashboard-access') {
-    req.user = {
-      id: 'guest-dashboard',
-      email: 'dashboard@ecosa.local',
-      role: 'admin',
-      guest: true,
-    }
-    return next()
   }
 
   try {

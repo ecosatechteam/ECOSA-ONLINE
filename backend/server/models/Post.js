@@ -12,9 +12,8 @@ const postSchema = new mongoose.Schema({
   isPublished: { type: Boolean, default: true }
 })
 
-postSchema.pre('save', function(next) {
+postSchema.pre('save', function() {
   this.updatedAt = new Date()
-  next()
 })
 
 module.exports = mongoose.model('Post', postSchema)

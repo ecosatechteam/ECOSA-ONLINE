@@ -9,7 +9,7 @@ The dashboard is available only to `ecosaadmin@gmail.com`. Configure these backe
 - `PUBLIC_APP_URL`: public frontend URL used in password-reset links.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and optional `SMTP_SECURE` / `MAIL_FROM`: SMTP settings for sending reset links to `ecosaadmin@gmail.com`.
 
-Password reset links expire after 15 minutes and can be used once. Public website pages, member registration, and payment initiation remain accessible without an admin login.
+The first admin password must be at least 12 characters in production, and admin registration is disabled there. Password reset links expire after 15 minutes and can be used once. Public website pages, member registration, and payment initiation remain accessible without an admin login.
 # ECOSA Online
 
 ECOSA Online is a React + TypeScript single-page application built with Vite for the Equatorial College Old Students Association. It supports alumni registration, member discovery, membership payments, community posts, job listings, leadership details, chapters, resources, and project donation workflows.
@@ -36,7 +36,7 @@ This repository contains two major parts:
 - API routes: `backend/server/routes/*`
 - Middleware: `backend/server/middleware/*`
 - Mongoose models: `backend/server/models/*`
-- Optional local data storage fallback: browser `localStorage`
+- Local demo fallback: browser `localStorage` in development only
 
 ## How the app works
 
@@ -45,8 +45,8 @@ This repository contains two major parts:
 1. The home page lets visitors explore ECOSA services and navigate to registration, payments, community, members, projects, leadership, chapters, and resources.
 2. Users can register as alumni, choose a country calling code and gender, search members, and view member details.
 3. The payments page creates Flutterwave hosted checkout sessions for Uganda mobile money or cards. Membership is confirmed only after server-side transaction verification.
-4. Community posts, job listings, leaders, resources, and project data are served through the shared `mockService.ts` layer.
-5. Admins can review and update all member records from the dashboard, record payments received outside the website, inspect confirmed payment details, and manage the homepage hero slideshow. Built-in and uploaded hero photos are shown together and rotate automatically; built-in photos can be hidden and restored, and uploaded photos can be removed. Full member records, payment history, manual payment recording, and hero-photo changes require admin authentication. Uploaded hero photos and slideshow settings are stored in MongoDB when connected; without MongoDB, the API uses in-memory fallback storage.
+4. Community posts, chapters, leaders, resources, and project data are served through the shared `mockService.ts` layer and persisted by the API when MongoDB is connected.
+5. Admins can review and update all member records from the dashboard, record payments received outside the website, inspect confirmed payment details, and manage the homepage hero slideshow. Built-in and uploaded hero photos are shown together and rotate automatically; built-in photos can be hidden and restored, and uploaded photos can be removed. Full member records, payment history, manual payment recording, and hero-photo changes require admin authentication. Uploaded hero photos and slideshow settings are stored in MongoDB; in-memory fallback is available only in development.
 
 ### Member profiles, photos, and payments
 
@@ -55,13 +55,14 @@ This repository contains two major parts:
 - In **Review members → View details**, administrators can preview approved or pending photos, approve or decline submissions, edit photos with crop/zoom, position, rotate, flip, brightness, contrast, and saturation controls, and unpublish or republish a photo. Saved edits return to pending approval before public display.
 - The member directory supports searching by name, and member detail views include registration information and payment history for administrators.
 - Payments offer online Flutterwave checkout for mobile money or cards, and manual Centenary Bank transfer instructions. Membership Fee is the default purpose; the annual membership fee is UGX 20,000. Manual bank payments are verified by ECOSA from the emailed receipt before the dashboard is updated.
-- The dashboard supports recording and reviewing manual payments alongside online payment confirmations. Payment purposes include Membership Fee, Insurance, Sacco, Project Donation, and Event Ticket.
+- The dashboard supports recording and reviewing manual payments alongside online payment confirmations. Recording a Membership Fee updates the member's payment status. Payment purposes include Membership Fee, Insurance, Sacco, Project Donation, and Event Ticket.
 
 ### Backend integration
 
-- The frontend service wrapper in `frontend/src/services/mockService.ts` is configured to call `import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'`.
-- If a local backend is available, API requests are sent to that server.
-- If the backend is unavailable, non-payment demo data may fall back to browser `localStorage`. Payment checkout fails explicitly and is never recorded as successful without provider confirmation.
+- The frontend service wrapper calls `VITE_API_BASE`; local development defaults to `http://localhost:4000/api`.
+- Production builds require `VITE_API_BASE`. Production API failures are surfaced rather than reported as successful local-only writes.
+- The frontend may use browser `localStorage` for demo data during development only. Production data and payment confirmation require the API and MongoDB.
+- Members, payments, posts, chapters, leaders, projects, resources, and hero photos are persisted in MongoDB in production. The API seeds the initial admin-managed content once; development can still use in-memory fallback data when MongoDB is unavailable.
 
 ### SPA behavior
 
@@ -74,36 +75,39 @@ This repository contains two major parts:
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run dev
 ```
 
-The backend listens on `http://localhost:4000` by default and provides API endpoints under `/api`.
+Both frontend and backend require Node.js 20.19.0 or later. The backend listens on `http://localhost:4000` by default and provides API endpoints under `/api`. Run `npm test` in `backend/` for the backend checks.
 
 ### MongoDB Atlas
 
-The backend already reads its MongoDB connection string from `backend/.env` through `MONGODB_URI`. To connect it to MongoDB Atlas:
+The backend reads its MongoDB connection string from `backend/.env` through `MONGODB_URI`. To connect it to MongoDB Atlas:
 
 1. Create `backend/.env` from the template below.
 2. Replace `<db_password>` with your Atlas database user's password.
 3. Make sure the Atlas cluster allows your IP address in Network Access.
 
 ```text
-MONGODB_URI=mongodb+srv://tuancreationsafrica_db_user:<db_password>@cluster0.xhk6biz.mongodb.net/tuan_creations?appName=Cluster0
+MONGODB_URI=mongodb+srv://<db_username>:<db_password>@<cluster-host>/<db-name>?retryWrites=true&w=majority
 PORT=4000
-JWT_SECRET=replace-with-a-long-secret
+JWT_SECRET=replace-with-at-least-32-random-characters
+ADMIN_INITIAL_PASSWORD=replace-with-a-12-character-or-longer-password
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174
+PUBLIC_APP_URL=http://localhost:5173
 FLUTTERWAVE_SECRET_KEY=replace-with-flutterwave-secret-key
 FLUTTERWAVE_WEBHOOK_SECRET=replace-with-flutterwave-webhook-secret-hash
 FLUTTERWAVE_REDIRECT_URL=http://localhost:5173/payments
 ```
 
-If Atlas is reachable, the backend connects to it on startup. If the connection fails, the server logs a warning and continues in fallback mode.
+In development, the backend may start in temporary in-memory mode if MongoDB is unavailable. Production startup requires MongoDB and fails instead of losing persistent data.
 
 ### 2. Start the frontend dev server
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -111,7 +115,7 @@ Open the URL printed by Vite, usually `http://localhost:5173`.
 
 ### 3. Use the full stack
 
-When both frontend and backend are running, the app will call the backend for API operations and fall back to local browser storage if the backend is not reachable.
+When both frontend and backend are running, the app calls the backend for API operations. Browser storage fallback is only for local development.
 
 ## Deployment
 
@@ -123,13 +127,7 @@ This project is configured for static deployment with Vercel using `vercel.json`
 - Build command: `npm run build`
 - Output directory: `frontend/dist`
 - SPA fallback: handled by Vercel routes
-- Optional environment variable: `VITE_API_BASE`
-
-If you deploy the backend separately, set `VITE_API_BASE` in Vercel to the backend URL, for example:
-
-```text
-VITE_API_BASE=https://your-backend.vercel.app/api
-```
+- Required environment variable: `VITE_API_BASE`, set to the deployed backend URL ending in `/api` (for example `https://ecosa-api.onrender.com/api`). Set it before building/redeploying the frontend.
 
 ### Netlify
 
@@ -140,19 +138,26 @@ The repository includes `netlify.toml` for Netlify static hosting.
 - Publish directory: `dist`
 - Redirects: `public/_redirects`
 
-### Production services
+### Production services: Vercel, Render, and MongoDB Atlas
 
-- Deploy the Express backend separately and set `VITE_API_BASE` in the frontend deployment to the backend API URL ending in `/api`.
-- Configure `MONGODB_URI` and a strong `JWT_SECRET` on the backend. The in-memory fallback is temporary and loses data when the backend restarts; it is not suitable for production persistence.
-- Configure `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_SECRET`, and `FLUTTERWAVE_REDIRECT_URL` on the backend before accepting payments. Use the Flutterwave secret key and the exact webhook secret hash configured in the Flutterwave dashboard; never put either secret in the frontend.
-- Set the Flutterwave webhook URL to `https://your-backend.example/api/payments/webhook` and enable `charge.completed` notifications. The backend checks Flutterwave's `verif-hash` header and verifies transaction reference, amount, currency, and final status with Flutterwave before confirming membership.
-- Set the redirect URL to the public frontend payments page (for example, `https://your-site.example/payments`). Flutterwave account settings must allow UGX card and Uganda mobile-money payment methods; disable the dashboard payment-options override so the per-checkout method selection is applied.
-- Keep MongoDB configured in production. The in-memory fallback is temporary and loses pending payments when the backend restarts, so it is unsuitable for real transactions.
+1. Create a MongoDB Atlas database and database user. Configure Network Access to allow the Render service to connect, then copy the connection string into Render as `MONGODB_URI`.
+2. In Render, create a Blueprint from this repository's `render.yaml`. The service runs from `backend/`, installs from the committed lockfile, exposes `/api/health`, and mounts a persistent disk for uploaded files and generated receipts.
+3. Configure the Render environment values:
+   - `JWT_SECRET`: at least 32 random characters.
+   - `ADMIN_INITIAL_PASSWORD`: at least 12 characters; used only when there is no existing admin account.
+   - `ALLOWED_ORIGINS`: the exact Vercel site origin, such as `https://ecosa-online.vercel.app` (no path or trailing slash).
+   - `PUBLIC_APP_URL`: the HTTPS Vercel site URL.
+   - Flutterwave credentials and `FLUTTERWAVE_REDIRECT_URL` before enabling online checkout. Bank transfer instructions remain available without Flutterwave.
+   - SMTP settings if password reset email is required. Set `MAIL_FROM` to a sender accepted by the SMTP provider.
+4. In Vercel, set `VITE_API_BASE` to `https://<your-render-service>.onrender.com/api` and redeploy the frontend. The frontend build embeds this value.
+5. In Flutterwave, set the webhook URL to `https://<your-render-service>.onrender.com/api/payments/webhook` and enable `charge.completed` notifications. Use the exact webhook secret hash configured with Flutterwave; the backend checks the webhook header and verifies transaction reference, amount, currency, and final status with Flutterwave before confirming membership.
+6. Confirm `https://<your-render-service>.onrender.com/api/health` reports `{"ok":true,"database":"connected"}` before inviting users.
+
+Production startup requires MongoDB, a strong JWT secret, an HTTPS frontend URL, and an allowed frontend origin. The backend fails startup or returns an unavailable health check rather than silently switching to in-memory storage. Do not put backend secrets in Vercel or frontend code; configure them only in the backend provider dashboard. Keep Render's single-instance disk constraint in mind if changing the deployment to multiple instances.
 
 ## Notes
 
 - `frontend/src/services/mockService.ts` is the central data access layer. Use it for all member, payment, auth, post, job, leader, and resource operations.
 - The frontend is designed to work both as a demo using local browser storage and as a frontend to an Express backend.
-- If you want a production-ready API, deploy the backend separately and configure `VITE_API_BASE` to point to that service.
-- `backend/server/index.js` will still start if MongoDB is unavailable, but data persistence will depend on whether it can connect to the configured database.
+- The backend can use in-memory storage only in local development. Production requires MongoDB and a configured `VITE_API_BASE`.
 # ECOSA-ONLINE

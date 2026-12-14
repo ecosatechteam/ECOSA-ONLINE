@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
-const { clone, listResources, upsertResource, removeResource } = require('../utils/store')
+const { listResources, upsertResource, removeResource } = require('../utils/store')
+const { listManagedContent, saveManagedContent, deleteManagedContent } = require('../utils/managedContent')
 const authMiddleware = require('../middleware/auth')
 
 const defaultResources = [
@@ -24,8 +25,8 @@ function seedResources() {
 
 router.get('/', async (req, res) => {
   try {
-    seedResources()
-    res.json(clone(listResources()))
+    const resources = await listManagedContent('resources', defaultResources, seedResources, listResources)
+    res.json(resources)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch resources' })
   }
@@ -37,8 +38,8 @@ router.post('/', authMiddleware, async (req, res) => {
       ...req.body,
       id: req.body.id || `res_${Date.now()}`
     }
-    upsertResource(resource)
-    res.status(201).json(resource)
+    const savedResource = await saveManagedContent('resources', defaultResources, resource, upsertResource)
+    res.status(201).json(savedResource)
   } catch (err) {
     res.status(500).json({ message: 'Failed to save resource' })
   }
@@ -46,7 +47,7 @@ router.post('/', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    removeResource(req.params.id)
+    await deleteManagedContent('resources', defaultResources, req.params.id, removeResource)
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete resource' })

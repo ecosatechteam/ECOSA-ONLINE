@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: ecosa-api
+    runtime: node
+    plan: starter
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: ecosa-uploads
+      mountPath: /opt/render/project/src/backend/server/uploads
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://ecosa-online.vercel.app
+      - key: PUBLIC_APP_URL
+        value: https://ecosa-online.vercel.app
+      - key: FLUTTERWAVE_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_WEBHOOK_SECRET
+        sync: false
+      - key: FLUTTERWAVE_REDIRECT_URL
+        value: https://ecosa-online.vercel.app/payments
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_SECURE
+        value: "false"
+      - key: MAIL_FROM
+        sync: false

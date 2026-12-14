@@ -23,9 +23,8 @@ const memberSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 })
 
-memberSchema.pre('save', function(next) {
+memberSchema.pre('save', function() {
   this.updatedAt = new Date()
-  next()
 })
 
 module.exports = mongoose.model('Member', memberSchema)

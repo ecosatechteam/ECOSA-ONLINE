@@ -98,19 +98,31 @@ const DEFAULT_CHAPTERS: Chapter[] = [
   { id: 'chap_usa', name: 'USA', chairperson: 'TBA', members: 0, status: 'Planned', description: 'The USA Chapter connects ECOSA members across the United States.' },
 ]
 
+function getApiBase() {
+  const configuredBase = import.meta.env.VITE_API_BASE?.trim()
+  if (configuredBase) return configuredBase.replace(/\/+$/, '')
+  if (import.meta.env.PROD) {
+    throw Object.assign(new Error('Production API is not configured. Set VITE_API_BASE to the deployed backend URL.'), { status: 503 })
+  }
+  return 'http://localhost:4000/api'
+}
+
 async function api(path: string, opts?: any) {
-  const base = import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'
   try {
+    const base = getApiBase()
     const headers = new Headers(opts?.headers || {})
     const token = localStorage.getItem(ADMIN_TOKEN_KEY)
     if (token) headers.set('Authorization', `Bearer ${token}`)
-    const res = await fetch(base + path, { ...opts, headers })
+    const res = await fetch(`${base}${path}`, { ...opts, headers })
     const result = await res.json().catch(() => null)
     if (res.ok) return result
     const error = new Error(result?.message || 'API error') as Error & { status?: number }
     error.status = res.status
     throw error
   } catch (e) {
+    if (import.meta.env.PROD && !(typeof e === 'object' && e !== null && 'status' in e)) {
+      return Promise.reject(Object.assign(new Error('Production API is unavailable. Please try again later.'), { status: 503 }))
+    }
     return Promise.reject(e)
   }
 }
@@ -129,10 +141,6 @@ export function getAdminToken() {
 
 export function adminLogout() {
   localStorage.removeItem(ADMIN_TOKEN_KEY)
-}
-
-export function adminGuestLogin() {
-  localStorage.setItem(ADMIN_TOKEN_KEY, 'guest-dashboard-access')
 }
 
 export async function adminLogin(email: string, password: string) {
@@ -173,6 +181,7 @@ export async function authLogin(email: string, password?: string) {
     localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
     return res
   } catch (e) {
+    if (import.meta.env.PROD) throw e
     const members = JSON.parse(localStorage.getItem('ecosa_members') || '[]')
     const m = members.find((x: any) => x.email === email && (password ? x.password === password : true))
     if (m) {
@@ -202,6 +211,7 @@ export async function authRegister(name: string, email: string, password: string
     localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
     return res
   } catch (err) {
+    if (import.meta.env.PROD) throw err
     const list = JSON.parse(localStorage.getItem('ecosa_members') || '[]')
     const existing = list.find((x: any) => x.email === email)
     const m = { id: Date.now().toString(), name, email, password, yearsAtECI }
@@ -332,6 +342,9 @@ export async function deleteProject(projectId: string) {
 
 // Generic helpers for local storage fallback
 function read(key: string) {
+  if (import.meta.env.PROD) {
+    throw new Error('Local demo data is disabled in production. Verify the production API configuration.')
+  }
   try {
     return JSON.parse(localStorage.getItem(key) || '[]')
   } catch {
@@ -340,6 +353,9 @@ function read(key: string) {
   }
 }
 function write(key: string, val: any) {
+  if (import.meta.env.PROD) {
+    throw new Error('Local demo data is disabled in production. Verify the production API configuration.')
+  }
   localStorage.setItem(key, JSON.stringify(val))
 }
 
@@ -397,8 +413,10 @@ function readPosts() {
 export async function getMembers() {
   try {
     const result = await api('/members')
+    if (!Array.isArray(result)) throw new Error('Invalid member response from API')
+    if (import.meta.env.PROD) return result.map((member: any) => resolveMemberPhotoUrl(member))
     const localMembers = read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
-    if (!Array.isArray(result) || !result.length) return localMembers.map(resolveMemberPhotoUrl)
+    if (!result.length) return localMembers.map(resolveMemberPhotoUrl)
     if (result.length >= localMembers.length) return result.map((member: any) => resolveMemberPhotoUrl(member))
 
     const serverMembers = new Map(result.map((member: any) => [
@@ -414,7 +432,8 @@ export async function getMembers() {
       ...reconciledMembers,
       ...result.filter((member: any) => !localIds.has(member.membershipNumber || member.id)),
     ].map((member: any) => resolveMemberPhotoUrl(member))
-  } catch {
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
     return read('ecosa_members')
       .filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
       .map((member: any) => resolveMemberPhotoUrl(member))
@@ -431,7 +450,7 @@ function resolveMemberPhotoUrl(member: any, includeUnapprovedPhoto = false) {
     delete resolvedMember.pendingProfilePhotoDataUrl
   }
   if (!resolvedMember.profilePhotoUrl || resolvedMember.profilePhotoUrl.startsWith('data:')) return resolvedMember
-  const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'
+  const apiBase = getApiBase()
   const apiOrigin = new URL(`${apiBase.replace(/\/+$/, '')}/`, window.location.origin)
   return {
     ...resolvedMember,
@@ -442,7 +461,7 @@ function resolveMemberPhotoUrl(member: any, includeUnapprovedPhoto = false) {
 export async function getAllMembers() {
   try {
     const result = await api('/members?all=true')
-    if (Array.isArray(result) && result.length) return result.map((member: any) => resolveMemberPhotoUrl(member, true))
+    if (Array.isArray(result)) return result.map((member: any) => resolveMemberPhotoUrl(member, true))
     return read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true))
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
@@ -734,7 +753,7 @@ export async function verifyPayment(transactionId: string, txRef: string) {
 export async function getPayments() {
   try {
     const result = await api('/payments')
-    if (Array.isArray(result) && result.length) return result
+    if (Array.isArray(result)) return result
     return read('ecosa_payments')
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
@@ -743,7 +762,7 @@ export async function getPayments() {
 }
 
 function resolveHeroSlide(slide: any): HeroSlide {
-  const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'
+  const apiBase = getApiBase()
   const apiOrigin = new URL(apiBase, window.location.origin).origin
   const url = slide.imageUrl || slide.url
   if (!url) throw new Error('Hero photo has no image URL')
@@ -769,7 +788,7 @@ export async function getHeroSlides(includeInactive = false): Promise<HeroSlideS
     if (!Array.isArray(result?.slides) || typeof result.managed !== 'boolean') throw new Error('Invalid hero photo response')
     return { slides: result.slides.map((slide: any) => resolveHeroSlide(slide)), managed: result.managed }
   } catch (error) {
-    if (includeInactive && typeof error === 'object' && error !== null && 'status' in error) throw error
+    if (import.meta.env.PROD || (includeInactive && typeof error === 'object' && error !== null && 'status' in error)) throw error
     console.error('Failed to fetch homepage hero photos; using local fallback:', error)
     return readLocalHeroSlides()
   }
@@ -899,7 +918,7 @@ export async function getJobs() {
   try {
     return await api('/jobs')
   } catch {
-    return readPosts()
+    return read('ecosa_jobs')
   }
 }
 
@@ -907,9 +926,10 @@ export async function getJobs() {
 export async function getPosts() {
   try {
     const result = await api('/posts')
-    if (Array.isArray(result) && result.length) return result
+    if (Array.isArray(result)) return result
     return readPosts()
-  } catch {
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
     return readPosts()
   }
 }

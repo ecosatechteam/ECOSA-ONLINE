@@ -165,11 +165,11 @@ async function confirmVerifiedPayment(payment, transaction) {
 
 router.get('/', authMiddleware, async (req, res) => {
   try {
+    if (isDbConnected()) {
+      return res.json(await Payment.find().sort({ createdAt: -1 }))
+    }
     seedPayments()
-    const payments = isDbConnected()
-      ? await Payment.find().sort({ createdAt: -1 }).catch(() => [])
-      : []
-    res.json(payments.length ? payments : listPayments())
+    res.json(listPayments())
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch payments' })
   }
@@ -202,7 +202,7 @@ router.post('/manual', authMiddleware, async (req, res) => {
     if (!member) return res.status(404).json({ message: 'Member not found' })
 
     const now = new Date()
-    const isMembershipPayment = /^(alumni dues|membership(?: dues)?)$/i.test(purpose)
+    const isMembershipPayment = /^(alumni dues|membership(?: fee| dues)?)$/i.test(purpose)
     if (isMembershipPayment) {
       member.paymentStatus = 'paid'
       member.confirmedAt = paidAt
@@ -339,48 +339,18 @@ router.get('/verify', async (req, res) => {
   }
 })
 
-router.post('/initiate', async (req, res) => {
-  try {
-    const { member, payment } = req.body
-
-    const newPayment = new Payment({
-      memberName: member?.name || '',
-      email: (member?.email || '').toLowerCase(),
-      purpose: payment?.purpose || 'Membership Fee',
-      amount: payment?.amount || 0,
-      currency: payment?.currency || 'UGX',
-      method: payment?.method || 'mobile',
-      phone: payment?.phone || member?.phone || '',
-      status: 'pending'
-    })
-
-    const paymentData = {
-      ...(newPayment.toObject ? newPayment.toObject() : newPayment),
-      _id: newPayment._id || Date.now().toString()
-    }
-    if (isDbConnected()) {
-      try {
-        await newPayment.save()
-      } catch (err) {
-        upsertPayment(paymentData)
-      }
-    } else {
-      upsertPayment(paymentData)
-    }
-    res.json({ ok: true, paymentId: newPayment._id })
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to initiate payment' })
-  }
-})
-
 router.patch('/:id/confirm', authMiddleware, async (req, res) => {
   try {
     const dbConnected = isDbConnected()
     const now = new Date().toISOString()
     const { reference = '' } = req.body || {}
 
-    const paymentDoc = dbConnected ? await Payment.findById(req.params.id).catch(() => null) : null
-    let paymentData = paymentDoc ? (paymentDoc.toObject ? paymentDoc.toObject() : paymentDoc) : listPayments().find((item) => String(item._id || item.id) === String(req.params.id))
+    const paymentDoc = dbConnected ? await Payment.findById(req.params.id) : null
+    let paymentData = paymentDoc
+      ? (paymentDoc.toObject ? paymentDoc.toObject() : paymentDoc)
+      : dbConnected
+        ? null
+        : listPayments().find((item) => String(item._id || item.id) === String(req.params.id))
 
     if (!paymentData) {
       return res.status(404).json({ message: 'Payment not found' })
@@ -396,25 +366,21 @@ router.patch('/:id/confirm', authMiddleware, async (req, res) => {
 
     if (paymentDoc) {
       Object.assign(paymentDoc, paymentData)
-      try {
-        await paymentDoc.save()
-      } catch (err) {
-        upsertPayment(paymentData)
-      }
+      await paymentDoc.save()
     } else {
       upsertPayment(paymentData)
     }
 
     let member = null
     if (dbConnected && paymentData.memberId) {
-      member = await Member.findById(paymentData.memberId).catch(() => null)
+      member = await Member.findById(paymentData.memberId)
     }
 
     if (dbConnected && !member && paymentData.email) {
-      member = await Member.findOne({ email: String(paymentData.email).toLowerCase() }).catch(() => null)
+      member = await Member.findOne({ email: String(paymentData.email).toLowerCase() })
     }
 
-    if (!member) {
+    if (!dbConnected && !member) {
       member = listMembers().find((item) => (item.email || '').toLowerCase() === String(paymentData.email || '').toLowerCase()) || null
     }
 
@@ -434,23 +400,15 @@ router.patch('/:id/confirm', authMiddleware, async (req, res) => {
     }
     member.confirmedAt = now
 
-    if (dbConnected && member.save) {
-      try {
-        await member.save()
-      } catch (err) {
-        upsertMember(member.toObject ? member.toObject() : member)
-      }
+    if (dbConnected) {
+      await member.save()
     } else {
       upsertMember(member)
     }
 
     if (paymentDoc && !paymentData.memberId && member._id) {
       paymentDoc.memberId = member._id
-      try {
-        await paymentDoc.save()
-      } catch (err) {
-        upsertPayment({ ...paymentData, memberId: member._id })
-      }
+      await paymentDoc.save()
     }
 
     res.json({ ok: true, payment: paymentData, member: member.toObject ? member.toObject() : member })

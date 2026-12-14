@@ -176,7 +176,7 @@ router.get('/', (req, res, next) => {
     }
 
     const members = isDbConnected()
-      ? await Member.find(query).select('+profilePhotoMime').sort({ createdAt: -1 }).catch(() => [])
+      ? await Member.find(query).select('+profilePhotoMime').sort({ createdAt: -1 })
       : []
     const storedMembers = members.length
       ? members.map((member) => (member.toObject ? member.toObject() : member))
@@ -194,27 +194,35 @@ router.get('/', (req, res, next) => {
 
 router.post('/register', async (req, res) => {
   try {
-    const { photo, error } = parseProfilePhoto(req.body.profilePhotoDataUrl)
+    const body = req.body && typeof req.body === 'object' ? req.body : {}
+    const email = String(body.email || '').trim().toLowerCase()
+    const name = String(body.name || '').trim()
+    const chapter = String(body.chapter || '').trim()
+    if (!name || name.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !chapter || chapter.length > 100) {
+      return res.status(400).json({ message: 'Provide a valid name, email, and chapter' })
+    }
+
+    const { photo, error } = parseProfilePhoto(body.profilePhotoDataUrl)
     if (error) return res.status(400).json({ message: error })
 
     const existing = isDbConnected()
-      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime').catch(() => null)
-      : null
-    if (existing) {
-      if (photo) {
-        return res.status(409).json({ message: 'Contact ECOSA administration to update an existing profile photo' })
-      }
-      Object.assign(existing, req.body)
-      try {
-        await existing.save()
-      } catch (err) {
-        // fall back to memory store
-      }
-      return res.json(publicMember(existing))
-    }
+      ? await Member.findOne({ email }).select('+profilePhotoMime')
+      : listMembers().find((member) => String(member.email || '').toLowerCase() === email)
+    if (existing) return res.status(409).json({ message: 'A member with this email is already registered' })
 
-    const memberData = { ...req.body }
-    delete memberData.profilePhotoDataUrl
+    const memberData = {
+      name,
+      email,
+      phone: String(body.phone || '').trim().slice(0, 32),
+      gender: String(body.gender || '').trim().slice(0, 64),
+      chapter,
+      yearsAtECI: String(body.yearsAtECI || '').trim().slice(0, 40),
+      employment: String(body.employment || '').trim().slice(0, 160),
+      hasBusiness: body.hasBusiness === true,
+      businessName: body.hasBusiness === true ? String(body.businessName || '').trim().slice(0, 160) : '',
+      businessDescription: body.hasBusiness === true ? String(body.businessDescription || '').trim().slice(0, 1000) : '',
+      paymentStatus: 'pending',
+    }
     const member = new Member(memberData)
     if (photo) applyProfilePhoto(member, photo)
     if (!isDbConnected()) {
@@ -228,6 +236,7 @@ router.post('/register', async (req, res) => {
     try {
       await member.save()
     } catch (err) {
+      if (process.env.NODE_ENV === 'production') throw err
       const localMember = {
         ...memberData,
         ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
@@ -247,18 +256,14 @@ router.post('/', authMiddleware, async (req, res) => {
     if (error) return res.status(400).json({ message: error })
 
     const existing = isDbConnected()
-      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime').catch(() => null)
+      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime')
       : null
     if (existing) {
       const memberData = { ...req.body }
       delete memberData.profilePhotoDataUrl
       Object.assign(existing, memberData)
       if (photo) applyProfilePhoto(existing, photo)
-      try {
-        await existing.save()
-      } catch (err) {
-        // fall back to memory store
-      }
+      await existing.save()
       return res.json(publicMember(existing, true))
     }
 
@@ -274,16 +279,7 @@ router.post('/', authMiddleware, async (req, res) => {
       }
       return res.status(201).json(publicMember(upsertMember(localMember), true))
     }
-    try {
-      await member.save()
-    } catch (err) {
-      const localMember = {
-        ...memberData,
-        ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
-        _id: req.body.id || Date.now().toString(),
-      }
-      return res.status(201).json(publicMember(upsertMember(localMember), true))
-    }
+    await member.save()
     res.status(201).json(publicMember(member, true))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update member' })

@@ -28,11 +28,11 @@ function seedPosts() {
 
 router.get('/', async (req, res) => {
   try {
-    seedPosts()
+    if (!isDbConnected()) seedPosts()
     const posts = isDbConnected()
-      ? await Post.find({ isPublished: true }).sort({ createdAt: -1 }).catch(() => [])
+      ? await Post.find({ isPublished: true }).sort({ createdAt: -1 })
       : []
-    res.json(posts.length ? posts : listPosts())
+    res.json(isDbConnected() ? posts : listPosts())
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch posts' })
   }
@@ -46,11 +46,7 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(201).json(post)
     }
     const post = new Post(req.body)
-    try {
-      await post.save()
-    } catch (err) {
-      addToStore({ ...req.body, _id: req.body.id || Date.now().toString() })
-    }
+    await post.save()
     res.status(201).json(post)
   } catch (err) {
     res.status(500).json({ message: 'Failed to create post' })

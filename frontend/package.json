@@ -2,6 +2,9 @@
   "name": "ecosa-frontend",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "node ./node_modules/vite/bin/vite.js build",
@@ -14,13 +17,13 @@
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.2.0",
     "react-phone-number-input": "^3.4.18",
-    "react-router-dom": "^6.15.0"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@types/react": "^18.2.21",
     "@types/react-dom": "^18.2.7",
-    "@vitejs/plugin-react": "^4.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "typescript": "^5.1.6",
-    "vite": "^5.4.21"
+    "vite": "^7.3.8"
   }
 }

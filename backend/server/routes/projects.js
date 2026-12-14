@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
-const { clone, listProjects, upsertProject, removeProject } = require('../utils/store')
+const { listProjects, upsertProject, removeProject } = require('../utils/store')
+const { listManagedContent, saveManagedContent, deleteManagedContent } = require('../utils/managedContent')
 const authMiddleware = require('../middleware/auth')
 
 const defaultProjects = [
@@ -21,8 +22,8 @@ function seedProjects() {
 
 router.get('/', async (req, res) => {
   try {
-    seedProjects()
-    res.json(clone(listProjects()))
+    const projects = await listManagedContent('projects', defaultProjects, seedProjects, listProjects)
+    res.json(projects)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch projects' })
   }
@@ -35,8 +36,8 @@ router.post('/', authMiddleware, async (req, res) => {
       id: req.body.id || `proj_${Date.now()}`,
       featured: Boolean(req.body.featured)
     }
-    upsertProject(project)
-    res.status(201).json(project)
+    const savedProject = await saveManagedContent('projects', defaultProjects, project, upsertProject)
+    res.status(201).json(savedProject)
   } catch (err) {
     res.status(500).json({ message: 'Failed to save project' })
   }
@@ -49,8 +50,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
       id: req.params.id,
       featured: Boolean(req.body.featured)
     }
-    upsertProject(project)
-    res.json(project)
+    const savedProject = await saveManagedContent('projects', defaultProjects, project, upsertProject)
+    res.json(savedProject)
   } catch (err) {
     res.status(500).json({ message: 'Failed to update project' })
   }
@@ -58,7 +59,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    removeProject(req.params.id)
+    await deleteManagedContent('projects', defaultProjects, req.params.id, removeProject)
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete project' })

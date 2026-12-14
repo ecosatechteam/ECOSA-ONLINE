@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
-const { clone, listLeaders, upsertLeader, removeLeader } = require('../utils/store')
+const { listLeaders, upsertLeader, removeLeader } = require('../utils/store')
+const { listManagedContent, saveManagedContent, deleteManagedContent } = require('../utils/managedContent')
 const authMiddleware = require('../middleware/auth')
 
 const defaultLeaders = [
@@ -18,9 +19,8 @@ function seedLeaders() {
 
 router.get('/', async (req, res) => {
   try {
-    seedLeaders()
     const regime = String(req.query.regime || '').toLowerCase()
-    const leaders = clone(listLeaders())
+    const leaders = await listManagedContent('leaders', defaultLeaders, seedLeaders, listLeaders)
     if (!regime || regime === 'current') {
       return res.json(leaders.filter((leader) => (leader.regime || 'current').toLowerCase() === 'current'))
     }
@@ -37,8 +37,8 @@ router.post('/', authMiddleware, async (req, res) => {
       id: req.body.id || `leader_${Date.now()}`,
       regime: req.body.regime || 'current'
     }
-    upsertLeader(leader)
-    res.status(201).json(leader)
+    const savedLeader = await saveManagedContent('leaders', defaultLeaders, leader, upsertLeader)
+    res.status(201).json(savedLeader)
   } catch (err) {
     res.status(500).json({ message: 'Failed to save leader' })
   }
@@ -51,8 +51,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
       id: req.params.id,
       regime: req.body.regime || 'current'
     }
-    upsertLeader(leader)
-    res.json(leader)
+    const savedLeader = await saveManagedContent('leaders', defaultLeaders, leader, upsertLeader)
+    res.json(savedLeader)
   } catch (err) {
     res.status(500).json({ message: 'Failed to update leader' })
   }
@@ -60,7 +60,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    removeLeader(req.params.id)
+    await deleteManagedContent('leaders', defaultLeaders, req.params.id, removeLeader)
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete leader' })

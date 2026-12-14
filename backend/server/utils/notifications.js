@@ -39,20 +39,17 @@ function generateReceiptPdf(member, payment) {
 
 async function sendSms(phone, message) {
   if (!phone) return { ok: false, reason: 'No phone provided' }
-  console.log(`[SMS] to ${phone}: ${message}`)
-  return { ok: true }
+  return { ok: false, reason: 'SMS provider is not configured' }
 }
 
 async function sendWhatsApp(phone, message) {
   if (!phone) return { ok: false, reason: 'No phone provided' }
-  console.log(`[WhatsApp] to ${phone}: ${message}`)
-  return { ok: true }
+  return { ok: false, reason: 'WhatsApp provider is not configured' }
 }
 
 async function sendEmail(to, subject, html) {
   if (!mailTransport) {
-    console.warn(`[Email not sent: SMTP is not configured] to ${to}: ${subject}`)
-    return { ok: false, reason: 'SMTP is not configured' }
+    throw new Error('SMTP is not configured')
   }
 
   await mailTransport.sendMail({

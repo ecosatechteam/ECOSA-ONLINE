@@ -7,9 +7,8 @@ const Admin = require('../models/Admin')
 const { addAdmin, findAdminByEmail, isDbConnected } = require('../utils/store')
 const { sendEmail } = require('../utils/notifications')
 
-const JWT_SECRET = process.env.JWT_SECRET || 'ecosa-dev-secret'
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'ecosa-dev-secret')
 const ADMIN_EMAIL = 'ecosaadmin@gmail.com'
-const resetTokens = new Map()
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase()
@@ -21,7 +20,7 @@ function isAllowedEmail(email) {
 
 async function findAdmin() {
   if (!isDbConnected()) return findAdminByEmail(ADMIN_EMAIL)
-  const admin = await Admin.findOne({ email: ADMIN_EMAIL }).catch(() => null)
+  const admin = await Admin.findOne({ email: ADMIN_EMAIL }).select('+resetTokenHash +resetTokenExpiresAt')
   return admin || findAdminByEmail(ADMIN_EMAIL)
 }
 
@@ -38,12 +37,32 @@ async function ensureAdmin(password) {
     await admin.save()
     return admin
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') throw err
     return addAdmin({ id: ADMIN_EMAIL, name: 'ECOSA Administrator', email: ADMIN_EMAIL, passwordHash, role: 'admin' })
   }
 }
 
+async function initializeAdmin() {
+  if (await findAdmin()) return
+
+  const password = process.env.ADMIN_INITIAL_PASSWORD
+  if (!password) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('ADMIN_INITIAL_PASSWORD is required to initialize the first admin account')
+    }
+    return
+  }
+  if (String(password).length < (process.env.NODE_ENV === 'production' ? 12 : 8)) {
+    throw new Error('ADMIN_INITIAL_PASSWORD must be at least 12 characters in production')
+  }
+  await ensureAdmin(password)
+}
+
 router.post('/register', async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(404).json({ message: 'Admin registration is disabled' })
+    }
     const { email, password } = req.body
     if (!isAllowedEmail(email)) return res.status(403).json({ message: 'Only the ECOSA admin email may be used' })
     if (!email || !password) return res.status(400).json({ message: 'Email and password are required' })
@@ -60,12 +79,11 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { password } = req.body
-    const email = normalizeEmail(req.body?.email) || ADMIN_EMAIL
+    const email = normalizeEmail(req.body?.email)
     const admin = email === ADMIN_EMAIL ? await findAdmin() : null
 
-    if (admin && password) {
-      const valid = await bcrypt.compare(password, admin.passwordHash)
-      if (!valid) return res.status(401).json({ message: 'Invalid credentials' })
+    if (!email || !admin || !password || !(await bcrypt.compare(String(password), admin.passwordHash))) {
+      return res.status(401).json({ message: 'Invalid credentials' })
     }
 
     const token = jwt.sign({ id: admin?._id || email, email, role: 'admin' }, JWT_SECRET, { expiresIn: '8h' })
@@ -76,53 +94,67 @@ router.post('/login', async (req, res) => {
 })
 
 router.post('/forgot-password', async (req, res) => {
-  const email = normalizeEmail(req.body?.email)
-  if (!isAllowedEmail(email)) {
-    return res.json({ ok: true, message: 'If the admin email is valid, a reset link has been sent.' })
-  }
-
-  const token = crypto.randomBytes(32).toString('hex')
-  resetTokens.set(token, { email: ADMIN_EMAIL, expiresAt: Date.now() + 15 * 60 * 1000 })
-  const appUrl = process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173'
-  const resetUrl = `${appUrl.replace(/\/$/, '')}/admin/reset-password?token=${token}`
-
+  let admin
   try {
-    await sendEmail(ADMIN_EMAIL, 'Reset your ECOSA admin password', `<p>Use this link to reset your ECOSA admin password. It expires in 15 minutes.</p><p><a href="${resetUrl}">${resetUrl}</a></p>`)
-  } catch (err) {
-    console.error('Admin password reset email failed', err.message)
-  }
+    const email = normalizeEmail(req.body?.email)
+    if (!isAllowedEmail(email)) {
+      return res.json({ ok: true, message: 'If the admin email is valid, a reset link has been sent.' })
+    }
 
-  res.json({ ok: true, message: 'If the admin email is valid, a reset link has been sent.' })
+    admin = await findAdmin()
+    if (!admin) return res.status(503).json({ message: 'Admin account is not initialized' })
+    const token = crypto.randomBytes(32).toString('hex')
+    admin.resetTokenHash = crypto.createHash('sha256').update(token).digest('hex')
+    admin.resetTokenExpiresAt = new Date(Date.now() + 15 * 60 * 1000)
+    if (isDbConnected()) await admin.save()
+    const appUrl = process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173'
+    const resetUrl = `${appUrl.replace(/\/$/, '')}/admin/reset-password?token=${token}`
+
+    try {
+      await sendEmail(ADMIN_EMAIL, 'Reset your ECOSA admin password', `<p>Use this link to reset your ECOSA admin password. It expires in 15 minutes.</p><p><a href="${resetUrl}">${resetUrl}</a></p>`)
+    } catch (error) {
+      admin.resetTokenHash = ''
+      admin.resetTokenExpiresAt = null
+      if (isDbConnected()) await admin.save()
+      console.error('Admin password reset email failed:', error.message)
+      return res.status(503).json({ message: 'Password reset email is temporarily unavailable' })
+    }
+
+    res.json({ ok: true, message: 'If the admin email is valid, a reset link has been sent.' })
+  } catch (error) {
+    console.error('Admin password reset failed:', error.message)
+    res.status(500).json({ message: 'Failed to request admin password reset' })
+  }
 })
 
 router.post('/reset-password', async (req, res) => {
   const { token, password } = req.body || {}
-  const reset = resetTokens.get(String(token || ''))
-  if (!reset || reset.expiresAt < Date.now() || !isAllowedEmail(reset.email)) {
-    return res.status(400).json({ message: 'Reset link is invalid or expired' })
-  }
-  if (String(password || '').length < 8) {
-    return res.status(400).json({ message: 'Password must be at least 8 characters' })
+  const minimumPasswordLength = process.env.NODE_ENV === 'production' ? 12 : 8
+  if (String(password || '').length < minimumPasswordLength) {
+    return res.status(400).json({ message: `Password must be at least ${minimumPasswordLength} characters` })
   }
 
-  const passwordHash = await bcrypt.hash(password, 10)
-  const admin = isDbConnected() ? await Admin.findOne({ email: ADMIN_EMAIL }).catch(() => null) : null
-  if (admin) {
-    admin.passwordHash = passwordHash
-    try {
-      await admin.save()
-    } catch (err) {
-      const memoryAdmin = findAdminByEmail(ADMIN_EMAIL)
-      if (memoryAdmin) memoryAdmin.passwordHash = passwordHash
-      else addAdmin({ id: ADMIN_EMAIL, name: 'ECOSA Administrator', email: ADMIN_EMAIL, passwordHash, role: 'admin' })
+  try {
+    const admin = await findAdmin()
+    const tokenHash = crypto.createHash('sha256').update(String(token || '')).digest('hex')
+    if (!admin
+      || !admin.resetTokenHash
+      || admin.resetTokenHash !== tokenHash
+      || !admin.resetTokenExpiresAt
+      || new Date(admin.resetTokenExpiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ message: 'Reset link is invalid or expired' })
     }
-  } else {
-    const memoryAdmin = findAdminByEmail(ADMIN_EMAIL)
-    if (memoryAdmin) memoryAdmin.passwordHash = passwordHash
-    else addAdmin({ id: ADMIN_EMAIL, name: 'ECOSA Administrator', email: ADMIN_EMAIL, passwordHash, role: 'admin' })
+
+    admin.passwordHash = await bcrypt.hash(password, 10)
+    admin.resetTokenHash = ''
+    admin.resetTokenExpiresAt = null
+    if (isDbConnected()) await admin.save()
+    res.json({ ok: true, message: 'Password reset successfully' })
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to reset admin password' })
   }
-  resetTokens.delete(String(token))
-  res.json({ ok: true, message: 'Password reset successfully' })
 })
+
+router.initializeAdmin = initializeAdmin
 
 module.exports = router
