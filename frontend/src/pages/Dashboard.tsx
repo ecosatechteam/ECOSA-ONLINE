@@ -35,6 +35,7 @@ import {
   updateHeroSlide,
 } from '../services/mockService'
 import { builtInHeroSlides } from '../utils/heroSlides'
+import { getSharedMemberDetails } from '../utils/memberDetails'
 
 function formatDate(value?: string) {
   if (!value) return 'Unknown'
@@ -1137,25 +1138,14 @@ export default function Dashboard() {
                               })()}
                               <dl className="dashboard-member-details-grid">
                                 {[
-                                  ['Name', member.name],
-                                  ['Email', member.email],
-                                  ['Phone', member.phone],
-                                  ['Gender', member.gender],
-                                  ['Chapter', member.chapter],
-                                  ['Location', member.location || member.chapter],
-                                  ['Status', member.paymentStatus],
-                                  ['Membership No.', member.membershipNumber],
-                                  ['Years at ECI', member.yearsAtECI],
-                                  ['Profession/Career', member.employment],
-                                  ['Owns a business', member.hasBusiness ? 'Yes' : 'No'],
-                                  ['Business Name', member.businessName || member.business],
-                                  ['Business Description', member.businessDescription],
-                                  ['Registered', formatDate(member.registeredAt || member.createdAt)],
-                                  ['Confirmed', formatDate(member.confirmedAt)],
-                                ].map(([label, value]) => (
+                                  ...getSharedMemberDetails(member),
+                                  { label: 'Status', value: member.paymentStatus || 'Not provided' },
+                                  { label: 'Registered', value: formatDate(member.registeredAt || member.createdAt) },
+                                  { label: 'Confirmed', value: formatDate(member.confirmedAt) },
+                                ].map(({ label, value }) => (
                                   <div key={label}>
                                     <dt>{label}</dt>
-                                    <dd>{value === true ? 'Yes' : value === false ? 'No' : value || 'Not provided'}</dd>
+                                    <dd>{value}</dd>
                                   </div>
                                 ))}
                               </dl>

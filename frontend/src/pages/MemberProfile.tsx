@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getMembers } from '../services/mockService'
+import { getSharedMemberDetails } from '../utils/memberDetails'
 
 export default function MemberProfile(){
   const { id } = useParams()
@@ -19,19 +20,7 @@ export default function MemberProfile(){
 
   if(!member) return <div className="card">Alumnus not found</div>
 
-  const business = member.hasBusiness && member.businessName
-    ? `${member.businessName}${member.businessDescription ? ` - ${member.businessDescription}` : ''}`
-    : member.business || 'Not provided'
-
-  const details = [
-    ['Membership number', member.membershipNumber || member.id],
-    ['Phone', member.phone || 'Not provided'],
-    ['Email', member.email || 'Not provided'],
-    ['Career', member.employment || 'Not provided'],
-    ['Year of completion', member.yearOfCompletion || 'Not provided'],
-    ['Business', business],
-    ['Years at ECI', member.yearsAtECI || 'Not provided'],
-  ]
+  const details = getSharedMemberDetails(member)
 
   return (
     <div className="page-stack">
@@ -78,18 +67,12 @@ export default function MemberProfile(){
       </section>
 
       <div className="feature-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-        {details.map(([label, value]) => (
+        {details.map(({ label, value }) => (
           <article key={label} className="card feature-card">
             <span className="feature-kicker">{label}</span>
             <h3>{value}</h3>
           </article>
         ))}
-        {member.location && (
-          <article className="card feature-card">
-            <span className="feature-kicker">Location</span>
-            <h3>{member.location}</h3>
-          </article>
-        )}
       </div>
     </div>
   )
