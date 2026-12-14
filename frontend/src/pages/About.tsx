@@ -8,7 +8,7 @@ export default function About() {
           <span className="eyebrow">About ECOSA</span>
           <h1 style={{ margin: '10px 0 8px' }}>What is ECOSA?</h1>
           <p className="muted" style={{ margin: 0, maxWidth: '74ch', lineHeight: 1.8 }}>
-            ECOSA is the official alumni association of former students of Equatorial College Ibanda. It exists to connect alumni, strengthen support networks, and promote lifelong collaboration.
+            ECOSA is the official alumni association of former students of Equatorial College. It exists to connect alumni, strengthen support networks, and promote lifelong collaboration.
           </p>
         </div>
         <div className="hero-metric" style={{ minWidth: 220 }}>

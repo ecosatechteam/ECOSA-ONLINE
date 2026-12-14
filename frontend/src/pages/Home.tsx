@@ -134,7 +134,7 @@ const Home: React.FC = () => {
             <span> ECOSA Online</span>
           </h1>
           <p>
-            The online home for Equatorial College Ibanda Old Students Association. Reconnect
+            The online home for Equatorial College Old Students Association. Reconnect
             with fellow alumni, discover opportunities, support one another, and help build a stronger
             future for our communities.
           </p>

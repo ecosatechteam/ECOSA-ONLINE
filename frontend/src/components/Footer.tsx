@@ -17,7 +17,7 @@ const Footer: React.FC = () => {
           <div>
             <h3>ECOSA</h3>
 
-            <p>Equatorial College Ibanda Old Students Association</p>
+            <p>Equatorial College Old Students Association</p>
 
             <p className="footer-tagline">
               Together for a <br />
@@ -86,7 +86,7 @@ const Footer: React.FC = () => {
       </div>
 
       <div className="footer-bottom">
-        © {new Date().getFullYear()} ECOSA — Equatorial College Ibanda Old
+        © {new Date().getFullYear()} ECOSA — Equatorial College Old
         Students Association. All Rights Reserved.
       </div>
     </footer>
