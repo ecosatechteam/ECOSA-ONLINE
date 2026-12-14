@@ -272,7 +272,7 @@ router.post('/checkout', async (req, res) => {
     const paymentDoc = new Payment({
       memberName: name,
       email,
-      purpose: String(payment.purpose || 'Alumni Dues'),
+      purpose: String(payment.purpose || 'Membership Fee'),
       amount,
       currency: 'UGX',
       method,
@@ -346,7 +346,7 @@ router.post('/initiate', async (req, res) => {
     const newPayment = new Payment({
       memberName: member?.name || '',
       email: (member?.email || '').toLowerCase(),
-      purpose: payment?.purpose || 'Alumni Dues',
+      purpose: payment?.purpose || 'Membership Fee',
       amount: payment?.amount || 0,
       currency: payment?.currency || 'UGX',
       method: payment?.method || 'mobile',

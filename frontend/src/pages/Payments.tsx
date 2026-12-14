@@ -4,13 +4,13 @@ import { isValidPhoneNumber } from 'react-phone-number-input'
 import { createPaymentCheckout, verifyPayment } from '../services/mockService'
 import PhoneNumberInput from '../components/PhoneNumberInput'
 
-const purposeOptions = ['Alumni Dues', 'Insurance', 'Sacco', 'Project Donation', 'Event Ticket'] as const
+const purposeOptions = ['Membership Fee', 'Insurance', 'Sacco', 'Project Donation', 'Event Ticket'] as const
 type Purpose = typeof purposeOptions[number]
 
 export default function Payments(){
   const [searchParams] = useSearchParams()
   const requestedPurpose = searchParams.get('purpose')
-  const initialPurpose: Purpose = purposeOptions.includes(requestedPurpose as Purpose) ? (requestedPurpose as Purpose) : 'Alumni Dues'
+  const initialPurpose: Purpose = purposeOptions.includes(requestedPurpose as Purpose) ? (requestedPurpose as Purpose) : 'Membership Fee'
   const initialAmount = searchParams.get('amount') || '20000'
 
   const [name,setName]=useState('')

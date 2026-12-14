@@ -113,7 +113,7 @@ export default function Dashboard() {
   const [manualPayment, setManualPayment] = useState({
     memberEmail: '',
     amount: '20000',
-    purpose: 'Alumni Dues',
+    purpose: 'Membership Fee',
     method: 'cash',
     reference: '',
     paidAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
