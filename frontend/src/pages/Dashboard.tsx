@@ -1107,25 +1107,41 @@ export default function Dashboard() {
                               <h4>Complete member information</h4>
                               {(() => {
                                 const id = memberKey(member)
+                                const photoStatus = member.profilePhotoStatus === 'pending'
+                                  ? 'pending'
+                                  : member.profilePhotoStatus === 'approved'
+                                    ? 'approved'
+                                    : member.profilePhotoStatus === 'rejected'
+                                      ? 'rejected'
+                                      : member.profilePhotoUrl ? 'pending' : 'none'
+                                const photoStatusLabel = {
+                                  none: 'Not provided',
+                                  pending: 'Awaiting approval',
+                                  approved: 'Approved',
+                                  rejected: 'Rejected',
+                                }[photoStatus] || 'Not provided'
                                 const photoPreview = member.profilePhotoStatus === 'approved'
                                   ? member.profilePhotoUrl
                                   : profilePhotoPreview?.memberId === id ? profilePhotoPreview.url : ''
-                                const photoNeedsReview = member.profilePhotoStatus === 'pending' || member.profilePhotoStatus === 'rejected'
+                                const photoNeedsReview = photoStatus === 'pending' || photoStatus === 'rejected'
                                 return (
-                                  <div style={{ marginBottom: 16 }}>
+                                  <section className="card" aria-label="Profile photo review" style={{ marginBottom: 16 }}>
+                                    <h4>Profile photo</h4>
+                                    <p><strong>Status:</strong> {photoStatusLabel}</p>
+                                    {photoStatus === 'none' && <p className="muted">Photo not provided.</p>}
                                     {photoPreview && (
                                       <img src={photoPreview} alt={`${member.name || 'Member'} profile photo`} style={{ width: 88, height: 88, marginBottom: 8, borderRadius: '50%', objectFit: 'cover' }} />
                                     )}
                                     {photoNeedsReview && (
                                       <div>
                                         <p className="muted">
-                                          {loadingProfilePhotoId === id ? 'Loading photo for review...' : `Photo ${member.profilePhotoStatus}; it is not visible on the public profile.`}
+                                          {loadingProfilePhotoId === id ? 'Loading photo for review...' : 'This photo is not visible on the public profile until approved.'}
                                         </p>
                                         <div className="dashboard-actions">
                                           <button className="btn" type="button" disabled={savingProfilePhotoId === id || !photoPreview} onClick={() => handleMemberPhotoApproval(member, true)}>
                                             {savingProfilePhotoId === id ? 'Saving...' : 'Approve photo'}
                                           </button>
-                                          {member.profilePhotoStatus === 'pending' && (
+                                          {photoStatus === 'pending' && (
                                             <button className="btn secondary" type="button" disabled={savingProfilePhotoId === id} onClick={() => handleMemberPhotoApproval(member, false)}>
                                               Reject photo
                                             </button>
@@ -1133,7 +1149,7 @@ export default function Dashboard() {
                                         </div>
                                       </div>
                                     )}
-                                  </div>
+                                  </section>
                                 )
                               })()}
                               <dl className="dashboard-member-details-grid">
