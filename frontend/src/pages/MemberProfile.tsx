@@ -28,6 +28,7 @@ export default function MemberProfile(){
     ['Phone', member.phone || 'Not provided'],
     ['Email', member.email || 'Not provided'],
     ['Career', member.employment || 'Not provided'],
+    ['Year of completion', member.yearOfCompletion || 'Not provided'],
     ['Business', business],
     ['Years at ECI', member.yearsAtECI || 'Not provided'],
   ]
@@ -35,12 +36,21 @@ export default function MemberProfile(){
   return (
     <div className="page-stack">
       <section className="card section-hero">
-        <div>
-          <span className="eyebrow">Alumni profile</span>
-          <h1 style={{ margin: '10px 0 8px' }}>{member.name}</h1>
-          <p className="muted" style={{ margin: 0, lineHeight: 1.8 }}>
-            Alumni details and contact information for this ECOSA alumnus.
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+          {member.profilePhotoUrl && (
+            <img
+              src={member.profilePhotoUrl}
+              alt={`${member.name}'s profile`}
+              style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
+            />
+          )}
+          <div>
+            <span className="eyebrow">Alumni profile</span>
+            <h1 style={{ margin: '10px 0 8px' }}>{member.name}</h1>
+            <p className="muted" style={{ margin: 0, lineHeight: 1.8 }}>
+              Alumni details and contact information for this ECOSA alumnus.
+            </p>
+          </div>
         </div>
         <div className="hero-metric">
           <strong>{member.membershipNumber || member.id}</strong>

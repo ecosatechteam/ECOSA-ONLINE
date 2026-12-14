@@ -28,6 +28,7 @@ import {
   saveProject,
   adminLogout,
   recordManualPayment,
+  readProfilePhotoFile,
   syncBuiltInHeroSlides,
   updateHeroSlide,
 } from '../services/mockService'
@@ -59,6 +60,8 @@ type MemberFormValues = {
   hasBusiness: boolean
   businessName: string
   businessDescription: string
+  profilePhotoDataUrl: string
+  removeProfilePhoto: boolean
 }
 
 function createEmptyMemberForm(): MemberFormValues {
@@ -74,6 +77,8 @@ function createEmptyMemberForm(): MemberFormValues {
     hasBusiness: false,
     businessName: '',
     businessDescription: '',
+    profilePhotoDataUrl: '',
+    removeProfilePhoto: false,
   }
 }
 
@@ -366,6 +371,7 @@ export default function Dashboard() {
         name: memberForm.name,
         email: memberForm.email,
         phone: memberForm.phone,
+        profilePhotoDataUrl: memberForm.profilePhotoDataUrl || undefined,
         gender: memberForm.gender,
         chapter: memberForm.chapter,
         yearsAtECI: memberForm.yearFrom && memberForm.yearTo
@@ -378,10 +384,12 @@ export default function Dashboard() {
         paymentStatus: 'pending',
         registeredAt: new Date().toISOString(),
       } as any)
-      setMemberForm({ name: '', email: '', phone: '', gender: '', employment: '', chapter: '', yearFrom: '', yearTo: '', hasBusiness: false, businessName: '', businessDescription: '' })
+      setMemberForm(createEmptyMemberForm())
       setShowMemberForm(false)
       await loadData()
       alert('Member registered successfully')
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not register member. Please try again.')
     } finally {
       setSavingMember(false)
     }
@@ -401,6 +409,8 @@ export default function Dashboard() {
       hasBusiness: Boolean(member.hasBusiness || member.businessName || member.business),
       businessName: member.businessName || '',
       businessDescription: member.businessDescription || '',
+      profilePhotoDataUrl: '',
+      removeProfilePhoto: false,
     })
     setShowMemberForm(false)
     setEditingMemberId(String(member.id || member._id || member.membershipNumber || member.email))
@@ -426,6 +436,8 @@ export default function Dashboard() {
           name: memberEditForm.name.trim(),
           email: memberEditForm.email.trim(),
           phone: memberEditForm.phone,
+          profilePhotoDataUrl: memberEditForm.profilePhotoDataUrl || undefined,
+          removeProfilePhoto: memberEditForm.removeProfilePhoto,
           gender: memberEditForm.gender,
           chapter: memberEditForm.chapter,
           yearsAtECI: memberEditForm.yearFrom && memberEditForm.yearTo
@@ -445,6 +457,26 @@ export default function Dashboard() {
       alert(error instanceof Error ? error.message : 'Could not update member information. Please try again.')
     } finally {
       setSavingMemberEdit(false)
+    }
+  }
+
+  const handleMemberProfilePhotoChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    isEditing: boolean,
+  ) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      const profilePhotoDataUrl = await readProfilePhotoFile(file)
+      if (isEditing) {
+        setMemberEditForm((current) => ({ ...current, profilePhotoDataUrl, removeProfilePhoto: false }))
+      } else {
+        setMemberForm((current) => ({ ...current, profilePhotoDataUrl, removeProfilePhoto: false }))
+      }
+    } catch (error) {
+      input.value = ''
+      alert(error instanceof Error ? error.message : 'Could not read the profile photo.')
     }
   }
 
@@ -799,6 +831,13 @@ export default function Dashboard() {
                       <input id="dashboard-member-email" type="email" value={memberForm.email} onChange={(event) => setMemberForm({ ...memberForm, email: event.target.value })} required />
                     </div>
                     <div>
+                      <label htmlFor="dashboard-member-profile-photo">Profile photo (optional, max 2 MB)</label>
+                      <input id="dashboard-member-profile-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => handleMemberProfilePhotoChange(event, false)} />
+                      {memberForm.profilePhotoDataUrl && (
+                        <img src={memberForm.profilePhotoDataUrl} alt="Profile photo preview" style={{ width: 88, height: 88, marginTop: 8, borderRadius: '50%', objectFit: 'cover' }} />
+                      )}
+                    </div>
+                    <div>
                       <label htmlFor="dashboard-member-phone">Phone (select country code first)</label>
                       <PhoneNumberInput id="dashboard-member-phone" value={memberForm.phone} onChange={(phone) => setMemberForm({ ...memberForm, phone })} />
                     </div>
@@ -862,6 +901,8 @@ export default function Dashboard() {
                 const editingMember = members.find((member) => String(member.id || member._id || member.membershipNumber || member.email) === editingMemberId)
                 if (!editingMember) return null
                 const chapterOptions = [...new Set([memberEditForm.chapter, ...chapters.map((chapter) => chapter.name)].filter(Boolean))]
+                const editPhotoPreview = memberEditForm.profilePhotoDataUrl
+                  || (!memberEditForm.removeProfilePhoto ? editingMember.profilePhotoUrl : '')
                 return (
                   <form className="dashboard-card dashboard-member-form" onSubmit={(event) => handleMemberEditSubmit(event, editingMember)}>
                     <div className="dashboard-section-head">
@@ -878,6 +919,23 @@ export default function Dashboard() {
                       <div>
                         <label htmlFor="edit-member-email">Email</label>
                         <input id="edit-member-email" type="email" value={memberEditForm.email} onChange={(event) => setMemberEditForm({ ...memberEditForm, email: event.target.value })} required />
+                      </div>
+                      <div>
+                        <label htmlFor="edit-member-profile-photo">Profile photo (optional, max 2 MB)</label>
+                        <input id="edit-member-profile-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => handleMemberProfilePhotoChange(event, true)} />
+                        {editPhotoPreview && (
+                          <img src={editPhotoPreview} alt="Profile photo preview" style={{ width: 88, height: 88, marginTop: 8, borderRadius: '50%', objectFit: 'cover' }} />
+                        )}
+                        {editingMember.profilePhotoUrl && !memberEditForm.removeProfilePhoto && (
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            style={{ marginTop: 8 }}
+                            onClick={() => setMemberEditForm({ ...memberEditForm, profilePhotoDataUrl: '', removeProfilePhoto: true })}
+                          >
+                            Remove photo
+                          </button>
+                        )}
                       </div>
                       <div>
                         <label htmlFor="edit-member-phone">Phone (select country code first)</label>
@@ -998,6 +1056,9 @@ export default function Dashboard() {
                           <td colSpan={6}>
                             <section className="card dashboard-member-details" aria-label={`${member.name || 'Member'} complete details`}>
                               <h4>Complete member information</h4>
+                              {member.profilePhotoUrl && (
+                                <img src={member.profilePhotoUrl} alt={`${member.name || 'Member'} profile`} style={{ width: 88, height: 88, marginBottom: 16, borderRadius: '50%', objectFit: 'cover' }} />
+                              )}
                               <dl className="dashboard-member-details-grid">
                                 {[
                                   ['Name', member.name],

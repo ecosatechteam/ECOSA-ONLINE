@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isValidPhoneNumber } from 'react-phone-number-input'
-import { registerMember } from '../services/mockService'
+import { readProfilePhotoFile, registerMember } from '../services/mockService'
 import PhoneNumberInput from '../components/PhoneNumberInput'
 
 const START_YEAR = 2002
@@ -27,6 +27,7 @@ export default function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState('')
   const [gender, setGender] = useState('')
   const [yearFrom, setYearFrom] = useState('')
   const [yearTo, setYearTo] = useState('')
@@ -37,6 +38,19 @@ export default function Register() {
   const [chapter, setChapter] = useState('')
 
   const nav = useNavigate()
+
+  const handleProfilePhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      setProfilePhotoDataUrl(await readProfilePhotoFile(file))
+    } catch (error) {
+      input.value = ''
+      setProfilePhotoDataUrl('')
+      alert(error instanceof Error ? error.message : 'Could not read the profile photo.')
+    }
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,6 +72,7 @@ export default function Register() {
         name,
         email,
         phone,
+        profilePhotoDataUrl,
         gender,
         chapter,
         yearsAtECI,
@@ -74,8 +89,8 @@ export default function Register() {
       )
 
       nav('/members')
-    } catch (e) {
-      alert('Could not register right now. Please try again later.')
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not register right now. Please try again later.')
     }
   }
 
@@ -111,6 +126,21 @@ export default function Register() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
+
+        <label htmlFor="registration-profile-photo">Profile photo (optional, max 2 MB)</label>
+        <input
+          id="registration-profile-photo"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          onChange={handleProfilePhotoChange}
+        />
+        {profilePhotoDataUrl && (
+          <img
+            src={profilePhotoDataUrl}
+            alt="Profile photo preview"
+            style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
+          />
+        )}
 
         <label htmlFor="registration-phone">Phone (select country code first)</label>
         <PhoneNumberInput

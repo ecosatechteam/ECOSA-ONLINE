@@ -12,10 +12,25 @@ export type Member = {
   businessDescription?: string
   location?: string
   yearsAtECI?: string
+  yearOfCompletion?: string
+  profilePhotoUrl?: string
+  profilePhotoDataUrl?: string
+  removeProfilePhoto?: boolean
   membershipNumber?: string
   registeredAt?: string
   chapter?: string
   isAdmin?: boolean
+}
+
+export async function readProfilePhotoFile(file: File): Promise<string> {
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error('Choose a JPEG, PNG, WebP, or AVIF profile photo.')
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error('Profile photo must be 2 MB or smaller.')
+  }
+  return readFileAsDataUrl(file)
 }
 
 export type Chapter = {
@@ -356,37 +371,72 @@ function readPosts() {
 export async function getMembers() {
   try {
     const result = await api('/members')
-    if (Array.isArray(result) && result.length) return result
-    return read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
+    const localMembers = read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
+    if (!Array.isArray(result) || !result.length) return localMembers.map(resolveMemberPhotoUrl)
+    if (result.length >= localMembers.length) return result.map(resolveMemberPhotoUrl)
+
+    const serverMembers = new Map(result.map((member: any) => [
+      member.membershipNumber || member.id,
+      member,
+    ]))
+    const localIds = new Set(localMembers.map((member: any) => member.membershipNumber || member.id))
+    const reconciledMembers = localMembers.map((member: any) => {
+      const serverMember = serverMembers.get(member.membershipNumber || member.id)
+      return serverMember ? { ...serverMember, ...member, _id: serverMember._id } : member
+    })
+    return [
+      ...reconciledMembers,
+      ...result.filter((member: any) => !localIds.has(member.membershipNumber || member.id)),
+    ].map(resolveMemberPhotoUrl)
   } catch {
-    return read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
+    return read('ecosa_members')
+      .filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
+      .map(resolveMemberPhotoUrl)
+  }
+}
+
+function resolveMemberPhotoUrl(member: any) {
+  if (!member.profilePhotoUrl || member.profilePhotoUrl.startsWith('data:')) return member
+  const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:4000/api'
+  const apiOrigin = new URL(`${apiBase.replace(/\/+$/, '')}/`, window.location.origin)
+  return {
+    ...member,
+    profilePhotoUrl: new URL(member.profilePhotoUrl, apiOrigin).href,
   }
 }
 
 export async function getAllMembers() {
   try {
     const result = await api('/members?all=true')
-    if (Array.isArray(result) && result.length) return result
-    return read('ecosa_members')
+    if (Array.isArray(result) && result.length) return result.map(resolveMemberPhotoUrl)
+    return read('ecosa_members').map(resolveMemberPhotoUrl)
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
-    return read('ecosa_members')
+    return read('ecosa_members').map(resolveMemberPhotoUrl)
   }
 }
 export async function saveMember(m: Member) {
   try {
-    return await api('/members', {
+    const result = await api('/members', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(m),
     })
-  } catch {
+    return resolveMemberPhotoUrl(result)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    if (existing) Object.assign(existing, m)
-    else list.push(m)
+    const localMember = {
+      ...m,
+      profilePhotoUrl: m.profilePhotoDataUrl || m.profilePhotoUrl || existing?.profilePhotoUrl || '',
+    }
+    delete localMember.profilePhotoDataUrl
+    delete localMember.removeProfilePhoto
+    if (existing) Object.assign(existing, localMember)
+    else list.push(localMember)
     write('ecosa_members', list)
-    return m
+    return localMember
   }
 }
 
@@ -395,11 +445,12 @@ export async function updateMember(
   data: { originalEmail: string; member: Partial<Member> },
 ) {
   try {
-    return await api(`/members/${encodeURIComponent(memberId)}`, {
+    const result = await api(`/members/${encodeURIComponent(memberId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
+    return resolveMemberPhotoUrl(result)
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
@@ -412,7 +463,10 @@ export async function updateMember(
       item !== existing && String(item.email || '').toLowerCase() === String(data.member.email || '').toLowerCase()
     )
     if (duplicate) throw new Error('Another member already uses this email address')
-    Object.assign(existing, data.member)
+    const { profilePhotoDataUrl, removeProfilePhoto, ...updates } = data.member
+    Object.assign(existing, updates)
+    if (removeProfilePhoto) existing.profilePhotoUrl = ''
+    else if (profilePhotoDataUrl) existing.profilePhotoUrl = profilePhotoDataUrl
     write('ecosa_members', list)
     return existing
   }
@@ -486,18 +540,23 @@ export async function registerMember(m: any) {
   if (!m.membershipNumber) m.membershipNumber = `EC-${Date.now()}`
   if (!m.registeredAt) m.registeredAt = new Date().toISOString()
   try {
-    return await api('/members/register', {
+    const result = await api('/members/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(m),
     })
-  } catch {
+    return resolveMemberPhotoUrl(result)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    if (existing) Object.assign(existing, { ...existing, ...m })
-    else list.push(m)
+    const localMember = { ...m, profilePhotoUrl: m.profilePhotoDataUrl || m.profilePhotoUrl || existing?.profilePhotoUrl || '' }
+    delete localMember.profilePhotoDataUrl
+    delete localMember.removeProfilePhoto
+    if (existing) Object.assign(existing, localMember)
+    else list.push(localMember)
     write('ecosa_members', list)
-    return m
+    return localMember
   }
 }
 
@@ -787,24 +846,26 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
   try {
     // Set the official member roster provided by the user
     const members = [
-      { id: 'EC-001', name: 'Agaba Francis' },
-      { id: 'EC-002', name: 'Benard Mugumya' },
-      { id: 'EC-003', name: 'Harriet Kyomugisha' },
-      { id: 'EC-004', name: 'Kizito Mwebaze' },
-      { id: 'EC-005', name: 'Evas Turinawe' },
-      { id: 'EC-006', name: 'Henry Tumusiime' },
-      { id: 'EC-007', name: 'Keneth Behangana' },
-      { id: 'EC-008', name: 'Atuhe Roman' },
-      { id: 'EC-009', name: 'Noel Mjitu' },
-      { id: 'EC-010', name: 'Nyakarungi Grace' },
-      { id: 'EC-011', name: 'Muhwezi Moses' },
-      { id: 'EC-012', name: 'Kakuru Benard' },
-      { id: 'EC-013', name: 'Africano' },
-      { id: 'EC-014', name: 'Dorothy Asiimwe' },
-      { id: 'EC-015', name: 'Ndeeba Stephenson' },
-      { id: 'EC-016', name: 'Ayebare Sperio Ssalongo' },
-      { id: 'EC-017', name: 'Arinda Olivia' },
-      { id: 'EC-018', name: 'Joy Ninshaba' }
+      { id: 'EC-001', name: 'Agaba Francis', phone: '0705542551', yearOfCompletion: '2010', employment: 'Accountant' },
+      { id: 'EC-002', name: 'Benard Mugumya', phone: '0777997258', yearOfCompletion: '2013', employment: 'Human Resource Management' },
+      { id: 'EC-003', name: 'Harriet Kyomugisha', phone: '0773252660', yearOfCompletion: '2003', employment: 'University lecturer' },
+      { id: 'EC-004', name: 'Kizito Mewbaze', phone: '0776759901', yearOfCompletion: '2003', employment: 'Teacher' },
+      { id: 'EC-005', name: 'Evas Turinawe', phone: '0781883105', yearOfCompletion: '2012', employment: 'Business woman' },
+      { id: 'EC-006', name: 'Henry Tumusiime', phone: '0787711153', yearOfCompletion: '2010', employment: 'Geoscientist' },
+      { id: 'EC-007', name: 'Keneth Behangana', phone: '0753414058', yearOfCompletion: '2016', employment: 'Software Engineer' },
+      { id: 'EC-008', name: 'Atuhe Roman', phone: '0777858893', yearOfCompletion: '2011', employment: 'Teacher' },
+      { id: 'EC-009', name: 'Noel Turyasingura', phone: '0780755437', yearOfCompletion: '2015', employment: 'Education Officer' },
+      { id: 'EC-010', name: 'Nyakarungi Grace', phone: '0782500206', yearOfCompletion: '2016', employment: 'Business woman' },
+      { id: 'EC-011', name: 'Muhwezi Moses', phone: '0701856606', yearOfCompletion: '2015', employment: 'Graduate Teacher' },
+      { id: 'EC-012', name: 'Kakuru Benard', phone: '0775610762', yearOfCompletion: '2013', employment: 'Teacher' },
+      { id: 'EC-013', name: 'Arinaitwe Africano', phone: '0706182937', yearOfCompletion: '2005', employment: 'Veteran Politician' },
+      { id: 'EC-014', name: 'Dorothy Asiimwe', phone: '0754901737', yearOfCompletion: '2014', employment: 'Secondary school Teacher' },
+      { id: 'EC-015', name: 'Ndeeba Stephenson', phone: '0775490361', yearOfCompletion: '2010', employment: 'Soldier' },
+      { id: 'EC-016', name: 'Ayebare Sperio Ssalongo', phone: '0712344182', yearOfCompletion: '2003', employment: 'Banker' },
+      { id: 'EC-017', name: 'Arinda Olivia', phone: '0766780618', yearOfCompletion: '2017', employment: 'Teacher' },
+      { id: 'EC-018', name: 'Joy Ninshaba', phone: '0788632603', yearOfCompletion: '2015', employment: 'Social Worker' },
+      { id: 'EC-019', name: 'Musinguzi Roy Victor', phone: '0785646139', yearOfCompletion: '2022', employment: 'Accountant' },
+      { id: 'EC-020', name: 'Menex Furaisha', phone: '0773868869', yearOfCompletion: '2017', employment: 'Forester' }
     ].map(m => ({
       ...m,
       membershipNumber: m.id,

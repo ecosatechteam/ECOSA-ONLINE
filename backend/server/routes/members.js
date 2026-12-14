@@ -5,30 +5,145 @@ const { upsertMember, listMembers, clone, isDbConnected } = require('../utils/st
 const authMiddleware = require('../middleware/auth')
 
 const defaultMembers = [
-  { id: 'EC-001', name: 'Agaba Francis' },
-  { id: 'EC-002', name: 'Benard Mugumya' },
-  { id: 'EC-003', name: 'Harriet Kyomugisha' },
-  { id: 'EC-004', name: 'Kizito Mwebaze' },
-  { id: 'EC-005', name: 'Evas Turinawe' },
-  { id: 'EC-006', name: 'Henry Tumusiime' },
-  { id: 'EC-007', name: 'Keneth Behangana' },
-  { id: 'EC-008', name: 'Atuhe Roman' },
-  { id: 'EC-009', name: 'Noel Mjitu' },
-  { id: 'EC-010', name: 'Nyakarungi Grace' },
-  { id: 'EC-011', name: 'Muhwezi Moses' },
-  { id: 'EC-012', name: 'Kakuru Benard' },
-  { id: 'EC-013', name: 'Africano' },
-  { id: 'EC-014', name: 'Dorothy Asiimwe' },
-  { id: 'EC-015', name: 'Ndeeba Stephenson' },
-  { id: 'EC-016', name: 'Ayebare Sperio Ssalongo' },
-  { id: 'EC-017', name: 'Arinda Olivia' },
-  { id: 'EC-018', name: 'Joy Ninshaba' }
+  { id: 'EC-001', name: 'Agaba Francis', phone: '0705542551', yearOfCompletion: '2010', employment: 'Accountant' },
+  { id: 'EC-002', name: 'Benard Mugumya', phone: '0777997258', yearOfCompletion: '2013', employment: 'Human Resource Management' },
+  { id: 'EC-003', name: 'Harriet Kyomugisha', phone: '0773252660', yearOfCompletion: '2003', employment: 'University lecturer' },
+  { id: 'EC-004', name: 'Kizito Mewbaze', phone: '0776759901', yearOfCompletion: '2003', employment: 'Teacher' },
+  { id: 'EC-005', name: 'Evas Turinawe', phone: '0781883105', yearOfCompletion: '2012', employment: 'Business woman' },
+  { id: 'EC-006', name: 'Henry Tumusiime', phone: '0787711153', yearOfCompletion: '2010', employment: 'Geoscientist' },
+  { id: 'EC-007', name: 'Keneth Behangana', phone: '0753414058', yearOfCompletion: '2016', employment: 'Software Engineer' },
+  { id: 'EC-008', name: 'Atuhe Roman', phone: '0777858893', yearOfCompletion: '2011', employment: 'Teacher' },
+  { id: 'EC-009', name: 'Noel Turyasingura', phone: '0780755437', yearOfCompletion: '2015', employment: 'Education Officer' },
+  { id: 'EC-010', name: 'Nyakarungi Grace', phone: '0782500206', yearOfCompletion: '2016', employment: 'Business woman' },
+  { id: 'EC-011', name: 'Muhwezi Moses', phone: '0701856606', yearOfCompletion: '2015', employment: 'Graduate Teacher' },
+  { id: 'EC-012', name: 'Kakuru Benard', phone: '0775610762', yearOfCompletion: '2013', employment: 'Teacher' },
+  { id: 'EC-013', name: 'Arinaitwe Africano', phone: '0706182937', yearOfCompletion: '2005', employment: 'Veteran Politician' },
+  { id: 'EC-014', name: 'Dorothy Asiimwe', phone: '0754901737', yearOfCompletion: '2014', employment: 'Secondary school Teacher' },
+  { id: 'EC-015', name: 'Ndeeba Stephenson', phone: '0775490361', yearOfCompletion: '2010', employment: 'Soldier' },
+  { id: 'EC-016', name: 'Ayebare Sperio Ssalongo', phone: '0712344182', yearOfCompletion: '2003', employment: 'Banker' },
+  { id: 'EC-017', name: 'Arinda Olivia', phone: '0766780618', yearOfCompletion: '2017', employment: 'Teacher' },
+  { id: 'EC-018', name: 'Joy Ninshaba', phone: '0788632603', yearOfCompletion: '2015', employment: 'Social Worker' },
+  { id: 'EC-019', name: 'Musinguzi Roy Victor', phone: '0785646139', yearOfCompletion: '2022', employment: 'Accountant' },
+  { id: 'EC-020', name: 'Menex Furaisha', phone: '0773868869', yearOfCompletion: '2017', employment: 'Forester' }
 ].map((member) => ({
   ...member,
   membershipNumber: member.id,
   paymentStatus: 'paid',
   isAdmin: ['EC-001', 'EC-002'].includes(member.id)
 }))
+
+const officialRosterVersion = '2026-2027'
+let officialRosterSync
+
+const allowedProfilePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
+const maxProfilePhotoBytes = 2 * 1024 * 1024
+
+function hasValidProfilePhotoSignature(mime, content) {
+  if (mime === 'image/jpeg') return content.length >= 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff
+  if (mime === 'image/png') return content.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  if (mime === 'image/webp') return content.toString('ascii', 0, 4) === 'RIFF' && content.toString('ascii', 8, 12) === 'WEBP'
+  if (mime === 'image/avif') return content.toString('ascii', 4, 8) === 'ftyp' && /avif|avis/.test(content.toString('ascii', 8, 32))
+  return false
+}
+
+function parseProfilePhoto(dataUrl) {
+  if (dataUrl === undefined || dataUrl === null || dataUrl === '') return { photo: null }
+  if (typeof dataUrl !== 'string' || dataUrl.length > Math.ceil(maxProfilePhotoBytes * 4 / 3) + 128) {
+    return { error: 'Profile photo must be 2 MB or smaller' }
+  }
+
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|avif));base64,([A-Za-z0-9+/]+={0,2})$/)
+  if (!match || !allowedProfilePhotoTypes.has(match[1])) {
+    return { error: 'Upload a JPEG, PNG, WebP, or AVIF profile photo' }
+  }
+
+  const content = Buffer.from(match[2], 'base64')
+  if (
+    !content.length
+    || content.length > maxProfilePhotoBytes
+    || content.toString('base64') !== match[2]
+    || !hasValidProfilePhotoSignature(match[1], content)
+  ) {
+    return { error: 'Invalid profile photo file' }
+  }
+
+  return { photo: { mime: match[1], content } }
+}
+
+function publicMember(member) {
+  const result = member.toObject ? member.toObject() : { ...member }
+  const hasPhoto = Boolean(result.profilePhotoMime)
+  const photoId = result.membershipNumber || result.id || result._id
+  delete result.profilePhotoData
+  delete result.profilePhotoMime
+  delete result.profilePhotoDataUrl
+  delete result.removeProfilePhoto
+  if (hasPhoto && photoId) {
+    result.profilePhotoUrl = `/api/members/${encodeURIComponent(String(photoId))}/profile-photo`
+  } else {
+    delete result.profilePhotoUrl
+  }
+  return result
+}
+
+function applyProfilePhoto(member, photo) {
+  if (!photo) return
+  member.profilePhotoData = photo.content
+  member.profilePhotoMime = photo.mime
+}
+
+function findMemberByProfilePhotoId(id) {
+  if (isDbConnected()) {
+    if (/^[a-f\d]{24}$/i.test(id)) {
+      return Member.findById(id).select('+profilePhotoData +profilePhotoMime')
+    }
+    return Member.findOne({ membershipNumber: id }).select('+profilePhotoData +profilePhotoMime')
+  }
+  return Promise.resolve(listMembers().find((member) =>
+    String(member.id || '') === id
+    || String(member._id || '') === id
+    || String(member.membershipNumber || '') === id
+  ) || null)
+}
+
+function syncOfficialRosterMembers() {
+  if (!isDbConnected()) return Promise.resolve()
+  if (!officialRosterSync) {
+    officialRosterSync = Promise.all(defaultMembers.map(async (rosterMember) => {
+      const member = await Member.findOne({ membershipNumber: rosterMember.id }).select('+officialRosterVersion')
+      if (!member || member.officialRosterVersion === officialRosterVersion) return
+      Object.assign(member, {
+        name: rosterMember.name,
+        phone: rosterMember.phone,
+        yearOfCompletion: rosterMember.yearOfCompletion,
+        employment: rosterMember.employment,
+        membershipNumber: rosterMember.membershipNumber,
+        paymentStatus: rosterMember.paymentStatus,
+        officialRosterVersion,
+      })
+      await member.save()
+    })).catch((error) => {
+      officialRosterSync = null
+      throw error
+    })
+  }
+  return officialRosterSync
+}
+
+router.get('/:id/profile-photo', async (req, res) => {
+  try {
+    const member = await findMemberByProfilePhotoId(String(req.params.id || ''))
+    if (!member || !member.profilePhotoMime || !member.profilePhotoData) {
+      return res.status(404).json({ message: 'Profile photo not found' })
+    }
+    const content = Buffer.isBuffer(member.profilePhotoData)
+      ? member.profilePhotoData
+      : Buffer.from(String(member.profilePhotoData), 'base64')
+    res.type(member.profilePhotoMime).set('Cache-Control', 'no-cache').send(content)
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load profile photo' })
+  }
+})
 
 function seedMembers() {
   if (listMembers().length === 0) {
@@ -42,6 +157,7 @@ router.get('/', (req, res, next) => {
 }, async (req, res) => {
   try {
     seedMembers()
+    await syncOfficialRosterMembers()
     const allMembersRequested = req.query.all === 'true'
     const query = { paymentStatus: 'paid' }
     if (allMembersRequested) {
@@ -49,7 +165,7 @@ router.get('/', (req, res, next) => {
     }
 
     const members = isDbConnected()
-      ? await Member.find(query).sort({ createdAt: -1 }).catch(() => [])
+      ? await Member.find(query).select('+profilePhotoMime').sort({ createdAt: -1 }).catch(() => [])
       : []
     const storedMembers = members.length
       ? members.map((member) => (member.toObject ? member.toObject() : member))
@@ -58,7 +174,7 @@ router.get('/', (req, res, next) => {
         : listMembers().filter((member) => member.paymentStatus === 'paid' || member.membershipNumber)
     const storedIds = new Set(storedMembers.map((member) => member.id || member.membershipNumber || String(member._id)))
     const rosterMembers = defaultMembers.filter((member) => !storedIds.has(member.id))
-    const result = [...storedMembers, ...rosterMembers]
+    const result = [...storedMembers, ...rosterMembers].map(publicMember)
     res.json(result)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch members' })
@@ -67,29 +183,48 @@ router.get('/', (req, res, next) => {
 
 router.post('/register', async (req, res) => {
   try {
+    const { photo, error } = parseProfilePhoto(req.body.profilePhotoDataUrl)
+    if (error) return res.status(400).json({ message: error })
+
     const existing = isDbConnected()
-      ? await Member.findOne({ email: req.body.email }).catch(() => null)
+      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime').catch(() => null)
       : null
     if (existing) {
+      if (photo) {
+        return res.status(409).json({ message: 'Contact ECOSA administration to update an existing profile photo' })
+      }
       Object.assign(existing, req.body)
       try {
         await existing.save()
       } catch (err) {
         // fall back to memory store
       }
-      return res.json(existing)
+      return res.json(publicMember(existing))
     }
 
-    const member = new Member(req.body)
+    const memberData = { ...req.body }
+    delete memberData.profilePhotoDataUrl
+    const member = new Member(memberData)
+    if (photo) applyProfilePhoto(member, photo)
     if (!isDbConnected()) {
-      return res.status(201).json(upsertMember({ ...req.body, _id: req.body.id || Date.now().toString() }))
+      const localMember = {
+        ...memberData,
+        ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
+        _id: req.body.id || Date.now().toString(),
+      }
+      return res.status(201).json(publicMember(upsertMember(localMember)))
     }
     try {
       await member.save()
     } catch (err) {
-      return res.status(201).json(upsertMember({ ...req.body, _id: req.body.id || Date.now().toString() }))
+      const localMember = {
+        ...memberData,
+        ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
+        _id: req.body.id || Date.now().toString(),
+      }
+      return res.status(201).json(publicMember(upsertMember(localMember)))
     }
-    res.status(201).json(member)
+    res.status(201).json(publicMember(member))
   } catch (err) {
     res.status(500).json({ message: 'Failed to create member' })
   }
@@ -97,29 +232,48 @@ router.post('/register', async (req, res) => {
 
 router.post('/', authMiddleware, async (req, res) => {
   try {
+    const { photo, error } = parseProfilePhoto(req.body.profilePhotoDataUrl)
+    if (error) return res.status(400).json({ message: error })
+
     const existing = isDbConnected()
-      ? await Member.findOne({ email: req.body.email }).catch(() => null)
+      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime').catch(() => null)
       : null
     if (existing) {
-      Object.assign(existing, req.body)
+      const memberData = { ...req.body }
+      delete memberData.profilePhotoDataUrl
+      Object.assign(existing, memberData)
+      if (photo) applyProfilePhoto(existing, photo)
       try {
         await existing.save()
       } catch (err) {
         // fall back to memory store
       }
-      return res.json(existing)
+      return res.json(publicMember(existing))
     }
 
-    const member = new Member(req.body)
+    const memberData = { ...req.body }
+    delete memberData.profilePhotoDataUrl
+    const member = new Member(memberData)
+    if (photo) applyProfilePhoto(member, photo)
     if (!isDbConnected()) {
-      return res.status(201).json(upsertMember({ ...req.body, _id: req.body.id || Date.now().toString() }))
+      const localMember = {
+        ...memberData,
+        ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
+        _id: req.body.id || Date.now().toString(),
+      }
+      return res.status(201).json(publicMember(upsertMember(localMember)))
     }
     try {
       await member.save()
     } catch (err) {
-      return res.status(201).json(upsertMember({ ...req.body, _id: req.body.id || Date.now().toString() }))
+      const localMember = {
+        ...memberData,
+        ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
+        _id: req.body.id || Date.now().toString(),
+      }
+      return res.status(201).json(publicMember(upsertMember(localMember)))
     }
-    res.status(201).json(member)
+    res.status(201).json(publicMember(member))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update member' })
   }
@@ -130,6 +284,8 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     const memberId = String(req.params.id || '')
     const originalEmail = String(req.body?.originalEmail || '').trim().toLowerCase()
     const updates = req.body?.member || {}
+    const { photo, error } = parseProfilePhoto(updates.profilePhotoDataUrl)
+    if (error) return res.status(400).json({ message: error })
     const name = String(updates.name || '').trim()
     const email = String(updates.email || '').trim().toLowerCase()
     const chapter = String(updates.chapter || '').trim()
@@ -148,10 +304,10 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     let member = null
     if (dbConnected) {
       if (Member.schema.path('_id').instance === 'ObjectId' && /^[a-f\d]{24}$/i.test(memberId)) {
-        member = await Member.findById(memberId)
+        member = await Member.findById(memberId).select('+profilePhotoMime')
       }
-      if (!member) member = await Member.findOne({ membershipNumber: memberId })
-      if (!member && originalEmail) member = await Member.findOne({ email: originalEmail })
+      if (!member) member = await Member.findOne({ membershipNumber: memberId }).select('+profilePhotoMime')
+      if (!member && originalEmail) member = await Member.findOne({ email: originalEmail }).select('+profilePhotoMime')
     } else {
       member = listMembers().find((item) =>
         String(item.id || item._id || item.membershipNumber || item.email) === memberId
@@ -184,7 +340,14 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       employment: String(updates.employment || ''),
       hasBusiness: Boolean(updates.hasBusiness),
       businessName: updates.hasBusiness ? String(updates.businessName || '') : '',
-      businessDescription: updates.hasBusiness ? String(updates.businessDescription || '') : ''
+      businessDescription: updates.hasBusiness ? String(updates.businessDescription || '') : '',
+    }
+    if (photo) {
+      editableFields.profilePhotoData = photo.content
+      editableFields.profilePhotoMime = photo.mime
+    } else if (updates.removeProfilePhoto === true) {
+      editableFields.profilePhotoData = null
+      editableFields.profilePhotoMime = ''
     }
 
     if (dbConnected) {
@@ -195,12 +358,13 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       })
       Object.assign(record, editableFields)
       await record.save()
-      return res.json(record)
+      return res.json(publicMember(record))
     }
 
     const record = { ...(member || rosterMember), ...editableFields }
+    if (photo) record.profilePhotoData = photo.content.toString('base64')
     upsertMember(record)
-    return res.json(record)
+    return res.json(publicMember(record))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update member information' })
   }
