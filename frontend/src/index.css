@@ -2360,6 +2360,24 @@ select:focus {
   .header-nav {
     padding: 0 14px;
   }
+
+  .floating-whatsapp {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: 48px;
+    height: 48px;
+  }
+
+  .floating-whatsapp svg {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+  }
+
+  body.mobile-menu-open .floating-whatsapp {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 400px) {
