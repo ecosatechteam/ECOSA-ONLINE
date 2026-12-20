@@ -11,6 +11,7 @@ import {
   deleteChapter,
   deleteHeroSlide,
   deleteLeader,
+  deleteMember,
   deletePost,
   deleteProject,
   deleteResource,
@@ -145,6 +146,7 @@ export default function Dashboard() {
   const [editingMemberId, setEditingMemberId] = useState('')
   const [viewingMemberId, setViewingMemberId] = useState('')
   const [savingMemberEdit, setSavingMemberEdit] = useState(false)
+  const [deletingMemberId, setDeletingMemberId] = useState('')
   const [profilePhotoPreview, setProfilePhotoPreview] = useState<{ memberId: string; url: string } | null>(null)
   const [loadingProfilePhotoId, setLoadingProfilePhotoId] = useState('')
   const [savingProfilePhotoId, setSavingProfilePhotoId] = useState('')
@@ -466,6 +468,28 @@ export default function Dashboard() {
       alert(error instanceof Error ? error.message : 'Could not update member information. Please try again.')
     } finally {
       setSavingMemberEdit(false)
+    }
+  }
+
+  const handleMemberDelete = async (member: any) => {
+    const id = memberKey(member)
+    if (!window.confirm(`Permanently delete ${member.name || 'this member'}? Existing payment history will be retained.`)) return
+
+    setDeletingMemberId(id)
+    try {
+      await deleteMember(id)
+      if (editingMemberId === id) {
+        setEditingMemberId('')
+        setMemberEditForm(createEmptyMemberForm())
+      }
+      if (viewingMemberId === id) setViewingMemberId('')
+      setProfilePhotoPreview((current) => current?.memberId === id ? null : current)
+      await loadData()
+      alert('Member deleted successfully. Existing payment history was retained.')
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not delete the member. Please try again.')
+    } finally {
+      setDeletingMemberId('')
     }
   }
 
@@ -1120,6 +1144,9 @@ export default function Dashboard() {
                             </button>
                             <button className="btn secondary" type="button" onClick={() => startMemberEdit(member)}>
                               Edit
+                            </button>
+                            <button className="btn secondary" type="button" disabled={deletingMemberId === memberKey(member)} onClick={() => handleMemberDelete(member)}>
+                              {deletingMemberId === memberKey(member) ? 'Deleting...' : 'Delete'}
                             </button>
                             {(member.paymentStatus || '').toLowerCase() === 'paid' ? (
                               <button className="btn secondary" type="button" onClick={() => handleMemberStatusChange(member, 'pending')}>

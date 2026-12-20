@@ -538,6 +538,24 @@ export async function updateMember(
   }
 }
 
+export async function deleteMember(memberId: string) {
+  try {
+    return await api(`/members/${encodeURIComponent(memberId)}`, { method: 'DELETE' })
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
+    const members = read('ecosa_members')
+    const remaining = members.filter((member: any) =>
+      String(member.id || '') !== memberId
+      && String(member._id || '') !== memberId
+      && String(member.membershipNumber || '') !== memberId
+      && String(member.email || '').toLowerCase() !== memberId.toLowerCase()
+    )
+    if (remaining.length === members.length) throw new Error('Member not found in local storage')
+    write('ecosa_members', remaining)
+    return { ok: true }
+  }
+}
+
 export async function updateMemberPhotoApproval(memberId: string, approved: boolean) {
   try {
     const result = await api(`/members/${encodeURIComponent(memberId)}/profile-photo/approval`, {

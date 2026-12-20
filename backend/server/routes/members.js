@@ -1,7 +1,15 @@
 const express = require('express')
 const router = express.Router()
 const Member = require('../models/Member')
-const { upsertMember, listMembers, clone, isDbConnected } = require('../utils/store')
+const DeletedRosterMember = require('../models/DeletedRosterMember')
+const {
+  upsertMember,
+  listMembers,
+  removeMember,
+  addDeletedRosterMember,
+  listDeletedRosterMembers,
+  isDbConnected,
+} = require('../utils/store')
 const authMiddleware = require('../middleware/auth')
 
 const defaultMembers = [
@@ -156,9 +164,11 @@ router.get('/:id/profile-photo', async (req, res) => {
   }
 })
 
-function seedMembers() {
+function seedMembers(deletedRosterMembers = []) {
   if (listMembers().length === 0) {
-    defaultMembers.forEach((member) => upsertMember(member))
+    defaultMembers
+      .filter((member) => !deletedRosterMembers.includes(member.id))
+      .forEach((member) => upsertMember(member))
   }
 }
 
@@ -167,7 +177,10 @@ router.get('/', (req, res, next) => {
   next()
 }, async (req, res) => {
   try {
-    seedMembers()
+    const deletedRosterMembers = isDbConnected()
+      ? await DeletedRosterMember.distinct('membershipNumber')
+      : listDeletedRosterMembers()
+    seedMembers(deletedRosterMembers)
     await syncOfficialRosterMembers()
     const allMembersRequested = req.query.all === 'true'
     const query = { paymentStatus: 'paid' }
@@ -184,11 +197,59 @@ router.get('/', (req, res, next) => {
         ? listMembers()
         : listMembers().filter((member) => member.paymentStatus === 'paid' || member.membershipNumber)
     const storedIds = new Set(storedMembers.map((member) => member.id || member.membershipNumber || String(member._id)))
-    const rosterMembers = defaultMembers.filter((member) => !storedIds.has(member.id))
+    const rosterMembers = defaultMembers.filter((member) =>
+      !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id)
+    )
     const result = [...storedMembers, ...rosterMembers].map((member) => publicMember(member, allMembersRequested))
     res.json(result)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch members' })
+  }
+})
+
+router.delete('/:id', authMiddleware, async (req, res) => {
+  try {
+    const memberId = String(req.params.id || '')
+    let member = null
+    if (isDbConnected()) {
+      if (/^[a-f\d]{24}$/i.test(memberId)) member = await Member.findById(memberId)
+      if (!member) member = await Member.findOne({ membershipNumber: memberId })
+      if (!member && memberId.includes('@')) member = await Member.findOne({ email: memberId.toLowerCase() })
+    } else {
+      member = listMembers().find((item) =>
+        String(item.id || '') === memberId
+        || String(item._id || '') === memberId
+        || String(item.membershipNumber || '') === memberId
+        || String(item.email || '').toLowerCase() === memberId.toLowerCase()
+      ) || null
+    }
+
+    const rosterMember = defaultMembers.find((item) =>
+      item.id === memberId || item.id === String(member?.membershipNumber || '')
+    )
+    if (!member && !rosterMember) return res.status(404).json({ message: 'Member not found' })
+
+    if (rosterMember) {
+      if (isDbConnected()) {
+        await DeletedRosterMember.updateOne(
+          { membershipNumber: rosterMember.id },
+          { $setOnInsert: { membershipNumber: rosterMember.id } },
+          { upsert: true }
+        )
+      } else {
+        addDeletedRosterMember(rosterMember.id)
+      }
+    }
+
+    if (isDbConnected() && member) {
+      await Member.findByIdAndDelete(member._id)
+    } else {
+      removeMember(memberId)
+    }
+
+    return res.json({ ok: true })
+  } catch (err) {
+    return res.status(500).json({ message: 'Failed to delete member' })
   }
 })
 

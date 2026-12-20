@@ -2,6 +2,7 @@ const mongoose = require('mongoose')
 
 const state = {
   members: [],
+  deletedRosterMembers: [],
   payments: [],
   posts: [],
   admins: [],
@@ -49,6 +50,27 @@ function upsertMember(member) {
 
 function listMembers() {
   return state.members
+}
+
+function removeMember(memberId) {
+  const originalLength = state.members.length
+  state.members = state.members.filter((member) => (
+    String(member.id || '') !== String(memberId)
+    && String(member._id || '') !== String(memberId)
+    && String(member.membershipNumber || '') !== String(memberId)
+    && String(member.email || '').toLowerCase() !== String(memberId).toLowerCase()
+  ))
+  return state.members.length !== originalLength
+}
+
+function addDeletedRosterMember(membershipNumber) {
+  if (!state.deletedRosterMembers.includes(membershipNumber)) {
+    state.deletedRosterMembers.push(membershipNumber)
+  }
+}
+
+function listDeletedRosterMembers() {
+  return state.deletedRosterMembers
 }
 
 function upsertPayment(payment) {
@@ -191,6 +213,9 @@ module.exports = {
   findAdminByEmail,
   upsertMember,
   listMembers,
+  removeMember,
+  addDeletedRosterMember,
+  listDeletedRosterMembers,
   upsertPayment,
   listPayments,
   addPost,
