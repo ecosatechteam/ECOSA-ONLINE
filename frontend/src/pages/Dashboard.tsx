@@ -710,6 +710,10 @@ export default function Dashboard() {
       alert('Choose a file to upload')
       return
     }
+    if (resourceFile.size > 10 * 1024 * 1024) {
+      alert('File must be 10 MB or smaller')
+      return
+    }
 
     setSavingResource(true)
     try {
