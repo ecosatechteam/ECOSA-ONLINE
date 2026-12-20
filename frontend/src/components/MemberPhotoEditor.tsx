@@ -133,7 +133,7 @@ export default function MemberPhotoEditor({
     setError('')
     try {
       let photoDataUrl = canvasRef.current.toDataURL('image/jpeg', 0.9)
-      const maxDataUrlLength = Math.ceil(2 * 1024 * 1024 * 4 / 3) + 128
+      const maxDataUrlLength = Math.ceil(10 * 1024 * 1024 * 4 / 3) + 128
       if (photoDataUrl.length > maxDataUrlLength) {
         photoDataUrl = canvasRef.current.toDataURL('image/jpeg', 0.72)
       }

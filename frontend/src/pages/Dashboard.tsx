@@ -755,8 +755,8 @@ export default function Dashboard() {
       alert('Choose a JPEG, PNG, WebP, or AVIF photo')
       return
     }
-    if (heroSlideFile.size > 5 * 1024 * 1024) {
-      alert('Photo must be 5 MB or smaller')
+    if (heroSlideFile.size > 10 * 1024 * 1024) {
+      alert('Photo must be 10 MB or smaller')
       return
     }
 
@@ -907,7 +907,7 @@ export default function Dashboard() {
                       <input id="dashboard-member-email" type="email" value={memberForm.email} onChange={(event) => setMemberForm({ ...memberForm, email: event.target.value })} required />
                     </div>
                     <div>
-                      <label htmlFor="dashboard-member-profile-photo">Profile photo (optional, max 2 MB)</label>
+                      <label htmlFor="dashboard-member-profile-photo">Profile photo (optional, max 10 MB)</label>
                       <input id="dashboard-member-profile-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => handleMemberProfilePhotoChange(event, false)} />
                       {memberForm.profilePhotoDataUrl && (
                         <img src={memberForm.profilePhotoDataUrl} alt="Profile photo preview" style={{ width: 88, height: 88, marginTop: 8, borderRadius: '50%', objectFit: 'cover' }} />
@@ -998,7 +998,7 @@ export default function Dashboard() {
                         <input id="edit-member-email" type="email" value={memberEditForm.email} onChange={(event) => setMemberEditForm({ ...memberEditForm, email: event.target.value })} required />
                       </div>
                       <div>
-                        <label htmlFor="edit-member-profile-photo">Profile photo (optional, max 2 MB)</label>
+                        <label htmlFor="edit-member-profile-photo">Profile photo (optional, max 10 MB)</label>
                         <input id="edit-member-profile-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => handleMemberProfilePhotoChange(event, true)} />
                         {editPhotoPreview && (
                           <img src={editPhotoPreview} alt="Profile photo preview" style={{ width: 88, height: 88, marginTop: 8, borderRadius: '50%', objectFit: 'cover' }} />
@@ -1667,7 +1667,7 @@ export default function Dashboard() {
             <>
               <form className="dashboard-form" onSubmit={handleHeroSlideSubmit}>
                 <div>
-                  <label htmlFor="hero-slide-file">Photo (JPEG, PNG, WebP, or AVIF; max 5 MB)</label>
+                  <label htmlFor="hero-slide-file">Photo (JPEG, PNG, WebP, or AVIF; max 10 MB)</label>
                   <input
                     id="hero-slide-file"
                     type="file"

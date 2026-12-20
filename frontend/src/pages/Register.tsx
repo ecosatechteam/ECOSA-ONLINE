@@ -127,7 +127,7 @@ export default function Register() {
           required
         />
 
-        <label htmlFor="registration-profile-photo">Profile photo (optional, max 2 MB)</label>
+        <label htmlFor="registration-profile-photo">Profile photo (optional, max 10 MB)</label>
         <input
           id="registration-profile-photo"
           type="file"

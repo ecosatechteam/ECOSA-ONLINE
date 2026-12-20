@@ -36,7 +36,7 @@ const officialRosterVersion = '2026-2027'
 let officialRosterSync
 
 const allowedProfilePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
-const maxProfilePhotoBytes = 2 * 1024 * 1024
+const maxProfilePhotoBytes = 10 * 1024 * 1024
 
 function hasValidProfilePhotoSignature(mime, content) {
   if (mime === 'image/jpeg') return content.length >= 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff
@@ -49,7 +49,7 @@ function hasValidProfilePhotoSignature(mime, content) {
 function parseProfilePhoto(dataUrl) {
   if (dataUrl === undefined || dataUrl === null || dataUrl === '') return { photo: null }
   if (typeof dataUrl !== 'string' || dataUrl.length > Math.ceil(maxProfilePhotoBytes * 4 / 3) + 128) {
-    return { error: 'Profile photo must be 2 MB or smaller' }
+    return { error: 'Profile photo must be 10 MB or smaller' }
   }
 
   const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|avif));base64,([A-Za-z0-9+/]+={0,2})$/)

@@ -29,8 +29,8 @@ export async function readProfilePhotoFile(file: File): Promise<string> {
   if (!allowedTypes.includes(file.type)) {
     throw new Error('Choose a JPEG, PNG, WebP, or AVIF profile photo.')
   }
-  if (file.size > 2 * 1024 * 1024) {
-    throw new Error('Profile photo must be 2 MB or smaller.')
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Profile photo must be 10 MB or smaller.')
   }
   return readFileAsDataUrl(file)
 }

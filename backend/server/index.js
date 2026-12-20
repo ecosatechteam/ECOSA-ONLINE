@@ -33,7 +33,7 @@ app.use(cors({
     callback(null, !origin || allowedOrigins.includes(origin))
   },
 }))
-app.use(express.json({ limit: '3mb' }))
+app.use(express.json({ limit: '15mb' }))
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
 app.get('/api/health', (req, res) => {

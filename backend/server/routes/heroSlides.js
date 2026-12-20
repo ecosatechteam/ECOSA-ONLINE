@@ -105,7 +105,7 @@ router.get('/:id/image', async (req, res) => {
   }
 })
 
-router.post('/', authMiddleware, express.raw({ type: 'image/*', limit: '5mb' }), async (req, res) => {
+router.post('/', authMiddleware, express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
   try {
     const mime = String(req.headers['content-type'] || '').split(';')[0].toLowerCase()
     const extension = allowedImageTypes[mime]
