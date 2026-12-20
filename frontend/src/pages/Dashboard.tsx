@@ -1145,9 +1145,6 @@ export default function Dashboard() {
                             <button className="btn secondary" type="button" onClick={() => startMemberEdit(member)}>
                               Edit
                             </button>
-                            <button className="btn secondary" type="button" disabled={deletingMemberId === memberKey(member)} onClick={() => handleMemberDelete(member)}>
-                              {deletingMemberId === memberKey(member) ? 'Deleting...' : 'Delete'}
-                            </button>
                             {(member.paymentStatus || '').toLowerCase() === 'paid' ? (
                               <button className="btn secondary" type="button" onClick={() => handleMemberStatusChange(member, 'pending')}>
                                 Mark pending
@@ -1235,6 +1232,11 @@ export default function Dashboard() {
                                   </table>
                                 </div>
                               )}
+                              <div className="dashboard-actions">
+                                <button className="btn secondary" type="button" disabled={deletingMemberId === memberKey(member)} onClick={() => handleMemberDelete(member)}>
+                                  {deletingMemberId === memberKey(member) ? 'Deleting...' : 'Delete member'}
+                                </button>
+                              </div>
                             </section>
                           </td>
                         </tr>
