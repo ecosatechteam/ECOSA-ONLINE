@@ -1154,6 +1154,9 @@ export default function Dashboard() {
                                 Mark paid
                               </button>
                             )}
+                            <button className="btn secondary" type="button" disabled={deletingMemberId === memberKey(member)} onClick={() => handleMemberDelete(member)}>
+                              {deletingMemberId === memberKey(member) ? 'Deleting...' : 'Delete member'}
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1232,11 +1235,6 @@ export default function Dashboard() {
                                   </table>
                                 </div>
                               )}
-                              <div className="dashboard-actions">
-                                <button className="btn secondary" type="button" disabled={deletingMemberId === memberKey(member)} onClick={() => handleMemberDelete(member)}>
-                                  {deletingMemberId === memberKey(member) ? 'Deleting...' : 'Delete member'}
-                                </button>
-                              </div>
                             </section>
                           </td>
                         </tr>
