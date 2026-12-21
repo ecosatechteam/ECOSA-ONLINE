@@ -81,6 +81,7 @@ function parseProfilePhoto(dataUrl) {
 
 function publicMember(member, includeAdminFields = false) {
   const result = member.toObject ? member.toObject() : { ...member }
+  if (!result.id && result._id) result.id = String(result._id)
   const hasPhoto = Boolean(result.profilePhotoMime)
   let photoStatus = result.profilePhotoStatus || 'none'
   const photoId = result.membershipNumber || result.id || result._id
