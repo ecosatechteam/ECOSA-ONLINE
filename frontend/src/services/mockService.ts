@@ -1,5 +1,6 @@
 export type Member = {
   id: string
+  _id?: string
   name: string
   email: string
   phone?: string
@@ -83,7 +84,6 @@ export type HeroSlideState = {
   managed: boolean
 }
 
-const SESS_KEY = 'ecosa_session'
 const ADMIN_TOKEN_KEY = 'ecosa_admin_token'
 const CHAPTERS_KEY = 'ecosa_chapters'
 const MEMBERSHIP_SEQUENCE_KEY = 'ecosa_membership_sequence'
@@ -128,12 +128,13 @@ async function api(path: string, opts?: any) {
   }
 }
 
-// session helpers
-export function getSession() {
-  return JSON.parse(localStorage.getItem(SESS_KEY) || 'null')
+function canUseLocalFallback(error: unknown) {
+  return !import.meta.env.PROD
+    && !(typeof error === 'object' && error !== null && 'status' in error)
 }
-export function logout() {
-  localStorage.removeItem(SESS_KEY)
+
+function useLocalFallbackOrThrow(error: unknown) {
+  if (!canUseLocalFallback(error)) throw error
 }
 
 export function getAdminToken() {
@@ -170,64 +171,11 @@ export async function resetAdminPassword(token: string, password: string) {
   })
 }
 
-// Auth
-export async function authLogin(email: string, password?: string) {
-  try {
-    const res = await api('/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    })
-    if (res?.token) localStorage.setItem(ADMIN_TOKEN_KEY, res.token)
-    localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
-    return res
-  } catch (e) {
-    if (import.meta.env.PROD) throw e
-    const members = JSON.parse(localStorage.getItem('ecosa_members') || '[]')
-    const m = members.find((x: any) => x.email === email && (password ? x.password === password : true))
-    if (m) {
-      localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
-      return m
-    }
-    return Promise.reject(e)
-  }
-}
-
-export async function authLogout() {
-  try {
-    await api('/auth/logout', { method: 'POST' })
-    logout()
-  } catch (e) {
-    logout()
-  }
-}
-
-export async function authRegister(name: string, email: string, password: string, yearsAtECI?: string) {
-  try {
-    const res = await api('/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password, yearsAtECI }),
-    })
-    localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
-    return res
-  } catch (err) {
-    if (import.meta.env.PROD) throw err
-    const list = JSON.parse(localStorage.getItem('ecosa_members') || '[]')
-    const existing = list.find((x: any) => x.email === email)
-    const m = { id: Date.now().toString(), name, email, password, yearsAtECI }
-    if (existing) Object.assign(existing, m)
-    else list.push(m)
-    localStorage.setItem('ecosa_members', JSON.stringify(list))
-    localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
-    return m
-  }
-}
-
 export async function getChapters() {
   try {
     return await api('/chapters')
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     return readChapters()
   }
 }
@@ -241,7 +189,8 @@ export async function saveChapter(chapter: Chapter) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(chapter),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const chapters = read(CHAPTERS_KEY)
     const next = { ...chapter, id: chapter.id || `chap_${Date.now()}`, members: Number(chapter.members || 0) }
     const index = chapters.findIndex((item: any) => item.id === next.id)
@@ -255,7 +204,8 @@ export async function saveChapter(chapter: Chapter) {
 export async function deleteChapter(chapterId: string) {
   try {
     return await api(`/chapters/${encodeURIComponent(chapterId)}`, { method: 'DELETE' })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const chapters = read(CHAPTERS_KEY)
     write(CHAPTERS_KEY, chapters.filter((item: any) => item.id !== chapterId))
     return { ok: true }
@@ -266,7 +216,8 @@ export async function getLeaders(regime?: string) {
   try {
     const url = regime ? `/leaders?regime=${encodeURIComponent(regime)}` : '/leaders'
     return await api(url)
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const leaders = readLeaders().map((leader: any) => ({ ...leader, regime: leader.regime || 'current' }))
     if (!regime || regime === 'current') return leaders.filter((leader: any) => (leader.regime || 'current') === 'current')
     return leaders.filter((leader: any) => String(leader.regime || '').toLowerCase().includes(String(regime).toLowerCase()))
@@ -282,7 +233,8 @@ export async function saveLeader(leader: any) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(leader),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const leaders = read('ecosa_leaders')
     const next = { ...leader, id: leader.id || `leader_${Date.now()}`, regime: leader.regime || 'current' }
     const index = leaders.findIndex((item: any) => item.id === next.id)
@@ -296,7 +248,8 @@ export async function saveLeader(leader: any) {
 export async function deleteLeader(leaderId: string) {
   try {
     return await api(`/leaders/${encodeURIComponent(leaderId)}`, { method: 'DELETE' })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const leaders = read('ecosa_leaders')
     write('ecosa_leaders', leaders.filter((item: any) => item.id !== leaderId))
     return { ok: true }
@@ -306,7 +259,8 @@ export async function deleteLeader(leaderId: string) {
 export async function getProjects() {
   try {
     return await api('/projects')
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     return readProjects()
   }
 }
@@ -320,7 +274,8 @@ export async function saveProject(project: any) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(project),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const projects = read('ecosa_projects')
     const next = { ...project, id: project.id || `proj_${Date.now()}`, featured: Boolean(project.featured) }
     const index = projects.findIndex((item: any) => item.id === next.id)
@@ -334,7 +289,8 @@ export async function saveProject(project: any) {
 export async function deleteProject(projectId: string) {
   try {
     return await api(`/projects/${encodeURIComponent(projectId)}`, { method: 'DELETE' })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const projects = read('ecosa_projects')
     write('ecosa_projects', projects.filter((item: any) => item.id !== projectId))
     return { ok: true }
@@ -427,6 +383,13 @@ function sortMembersByMembershipNumber(members: any[]) {
   })
 }
 
+function resolvePublicMember(member: any) {
+  const publicMember = { ...member }
+  delete publicMember.email
+  delete publicMember.isAdmin
+  return resolveMemberPhotoUrl(publicMember)
+}
+
 function nextLocalMembershipNumber() {
   const storedSequence = Number(localStorage.getItem(MEMBERSHIP_SEQUENCE_KEY))
   const existingSequence = read('ecosa_members').reduce((max: number, member: any) => {
@@ -446,11 +409,11 @@ export async function getMembers() {
   try {
     const result = await api('/members')
     if (!Array.isArray(result)) throw new Error('Invalid member response from API')
-    if (import.meta.env.PROD) return sortMembersByMembershipNumber(result.map((member: any) => resolveMemberPhotoUrl(member)))
+    if (import.meta.env.PROD) return sortMembersByMembershipNumber(result.map(resolvePublicMember))
     const localMembers = read('ecosa_members').filter((member: any) => member.paymentStatus === 'paid')
-    if (!result.length) return sortMembersByMembershipNumber(localMembers.map(resolveMemberPhotoUrl))
+    if (!result.length) return sortMembersByMembershipNumber(localMembers.map(resolvePublicMember))
     if (result.length >= localMembers.length) {
-      return sortMembersByMembershipNumber(result.map((member: any) => resolveMemberPhotoUrl(member)))
+      return sortMembersByMembershipNumber(result.map(resolvePublicMember))
     }
 
     const serverMembers = new Map(result.map((member: any) => [
@@ -465,12 +428,12 @@ export async function getMembers() {
     return sortMembersByMembershipNumber([
       ...reconciledMembers,
       ...result.filter((member: any) => !localIds.has(member.membershipNumber || member.id)),
-    ].map((member: any) => resolveMemberPhotoUrl(member)))
+    ].map(resolvePublicMember))
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     return sortMembersByMembershipNumber(read('ecosa_members')
       .filter((member: any) => member.paymentStatus === 'paid')
-      .map((member: any) => resolveMemberPhotoUrl(member)))
+      .map(resolvePublicMember))
   }
 }
 
@@ -515,10 +478,16 @@ export async function saveMember(m: Member) {
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
-    const existing = list.find((x: any) => x.email === m.email)
+    const memberId = String(m.id || m._id || m.membershipNumber || '')
+    const email = String(m.email || '').trim().toLowerCase()
+    const existing = list.find((member: any) => (
+      (memberId && [member.id, member._id, member.membershipNumber].some((id) => String(id || '') === memberId))
+      || (email && String(member.email || '').trim().toLowerCase() === email)
+    ))
     const localMember = {
       ...m,
-      membershipNumber: existing?.membershipNumber || nextLocalMembershipNumber(),
+      ...(email ? { email } : {}),
+      membershipNumber: existing?.membershipNumber || m.membershipNumber || nextLocalMembershipNumber(),
     }
     if (m.profilePhotoDataUrl) {
       localMember.profilePhotoStatus = 'pending'
@@ -552,16 +521,19 @@ export async function updateMember(
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
+    const originalEmail = String(data.originalEmail || '').trim().toLowerCase()
     const existing = list.find((item: any) =>
       String(item.id || item._id || item.membershipNumber || item.email) === memberId
-      || String(item.email || '').toLowerCase() === data.originalEmail.toLowerCase()
+      || (originalEmail && String(item.email || '').trim().toLowerCase() === originalEmail)
     )
     if (!existing) throw new Error('Member not found in local storage')
     const duplicate = list.find((item: any) =>
-      item !== existing && String(item.email || '').toLowerCase() === String(data.member.email || '').toLowerCase()
+      item !== existing
+      && String(item.email || '').trim().toLowerCase() === String(data.member.email || '').trim().toLowerCase()
     )
     if (duplicate) throw new Error('Another member already uses this email address')
     const { profilePhotoDataUrl, removeProfilePhoto, ...updates } = data.member
+    if (updates.email) updates.email = String(updates.email).trim().toLowerCase()
     Object.assign(existing, updates)
     if (removeProfilePhoto) {
       existing.profilePhotoUrl = ''
@@ -673,7 +645,8 @@ export async function confirmPayment(paymentId: string, reference?: string) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reference }),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const payments = read('ecosa_payments')
     const index = payments.findIndex((item: any) => String(item._id || item.id) === String(paymentId))
     if (index < 0) throw new Error('Payment not found')
@@ -730,29 +703,33 @@ export async function recordManualPayment(payment: {
 }
 
 export async function registerMember(m: any) {
-  if (!m.id) m.id = Date.now().toString()
-  if (!m.registeredAt) m.registeredAt = new Date().toISOString()
+  const memberData = {
+    ...m,
+    id: m.id || Date.now().toString(),
+    email: String(m.email || '').trim().toLowerCase(),
+    registeredAt: m.registeredAt || new Date().toISOString(),
+  }
   try {
     const result = await api('/members/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(m),
+      body: JSON.stringify(memberData),
     })
     return resolveMemberPhotoUrl(result)
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
-    const existing = list.find((x: any) => x.email === m.email)
+    const existing = list.find((x: any) => String(x.email || '').trim().toLowerCase() === memberData.email)
     const localMember = {
-      ...m,
+      ...memberData,
       membershipNumber: existing?.membershipNumber || nextLocalMembershipNumber(),
     }
-    if (m.profilePhotoDataUrl) {
+    if (memberData.profilePhotoDataUrl) {
       localMember.profilePhotoStatus = 'pending'
-      localMember.pendingProfilePhotoDataUrl = m.profilePhotoDataUrl
+      localMember.pendingProfilePhotoDataUrl = memberData.profilePhotoDataUrl
       delete localMember.profilePhotoUrl
     } else {
-      localMember.profilePhotoStatus = existing?.profilePhotoStatus || m.profilePhotoStatus || 'none'
+      localMember.profilePhotoStatus = existing?.profilePhotoStatus || memberData.profilePhotoStatus || 'none'
       if (existing?.profilePhotoUrl) localMember.profilePhotoUrl = existing.profilePhotoUrl
       if (existing?.pendingProfilePhotoDataUrl) localMember.pendingProfilePhotoDataUrl = existing.pendingProfilePhotoDataUrl
     }
@@ -763,17 +740,6 @@ export async function registerMember(m: any) {
     write('ecosa_members', list)
     return localMember
   }
-}
-
-export async function findMemberByEmail(email: string) {
-  const members = await getMembers()
-  return members.find((x: any) => x.email === email)
-}
-
-export async function login(email: string) {
-  const m = await findMemberByEmail(email)
-  if (m) localStorage.setItem(SESS_KEY, JSON.stringify({ email }))
-  return m
 }
 
 // Payments
@@ -847,7 +813,8 @@ export async function getHeroSlides(includeInactive = false): Promise<HeroSlideS
     if (!Array.isArray(result?.slides) || typeof result.managed !== 'boolean') throw new Error('Invalid hero photo response')
     return { slides: result.slides.map((slide: any) => resolveHeroSlide(slide)), managed: result.managed }
   } catch (error) {
-    if (import.meta.env.PROD || (includeInactive && typeof error === 'object' && error !== null && 'status' in error)) throw error
+    if (includeInactive) throw error
+    useLocalFallbackOrThrow(error)
     console.error('Failed to fetch homepage hero photos; using local fallback:', error)
     return readLocalHeroSlides()
   }
@@ -955,33 +922,7 @@ export async function updateHeroSlide(slideId: string, active: boolean) {
   }
 }
 
-// Jobs
-export async function addJob(job: any) {
-  try {
-    await api('/jobs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(job),
-    })
-  } catch {
-    const list = read('ecosa_jobs')
-    const exists = list.find((j: any) => j.id === job.id || (j.title === job.title && j.desc === job.desc && j.poster === job.poster))
-    if (!exists) {
-      list.push(job)
-      write('ecosa_jobs', list)
-    }
-  }
-}
-
-export async function getJobs() {
-  try {
-    return await api('/jobs')
-  } catch {
-    return read('ecosa_jobs')
-  }
-}
-
-// Posts & Polls
+// Posts
 export async function getPosts() {
   try {
     const result = await api('/posts')
@@ -999,7 +940,8 @@ export async function addPost(post: any) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(post),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const list = read('ecosa_posts')
     list.unshift(post)
     write('ecosa_posts', list)
@@ -1010,52 +952,10 @@ export async function addPost(post: any) {
 export async function deletePost(postId: string) {
   try {
     return await api(`/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const list = read('ecosa_posts')
     write('ecosa_posts', list.filter((post: any) => String(post.id) !== String(postId)))
-    return { ok: true }
-  }
-}
-
-export async function addPollVote(pollId: string, optionIndex: number, voterEmail: string) {
-  try {
-    await api('/poll-votes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pollId, optionIndex, voterEmail }),
-    })
-  } catch {
-    const list = read('ecosa_poll_votes')
-    list.push({ pollId, optionIndex, voterEmail, at: new Date().toISOString() })
-    write('ecosa_poll_votes', list)
-  }
-}
-export async function getPollVotes() {
-  try {
-    return await api('/poll-votes')
-  } catch {
-    return read('ecosa_poll_votes')
-  }
-}
-
-export async function getLeaderVotes() {
-  try {
-    return await api('/leader-votes')
-  } catch {
-    return read('ecosa_leader_votes')
-  }
-}
-export async function voteLeader(leaderId: string, voterEmail: string) {
-  try {
-    return await api('/leader-votes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ leaderId, voterEmail }),
-    })
-  } catch {
-    const list = read('ecosa_leader_votes')
-    list.push({ leaderId, voterEmail, at: new Date().toISOString() })
-    write('ecosa_leader_votes', list)
     return { ok: true }
   }
 }
@@ -1091,7 +991,7 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
       paymentStatus: 'paid',
       isAdmin: ['EC-001','EC-002'].includes(m.id),
     }))
-    write('ecosa_members', members)
+    if (!localStorage.getItem('ecosa_members')) write('ecosa_members', members)
 
     // Seed payments: mark membership fee (UGX 20,000) as recorded for these members
     const now = new Date().toISOString()
@@ -1106,7 +1006,7 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
       paid: true,
       at: now
     }))
-    write('ecosa_payments', payments)
+    if (!localStorage.getItem('ecosa_payments')) write('ecosa_payments', payments)
 
     // Add Centenary bank account as a resource
     const bankText = `Centenary Bank\nAccount Name: ECOSA\nAccount Number: 3100111822\nPlease use your membership name as reference.`
@@ -1120,7 +1020,7 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
       uploadedAt: now,
       uploadedBy: 'Agaba Francis'
     }
-    write('ecosa_resources', [bankRes])
+    if (!localStorage.getItem('ecosa_resources')) write('ecosa_resources', [bankRes])
 
     // Single canonical post by Behangana Keneth
     const posts = [
@@ -1141,44 +1041,7 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
         registerUrl: '/payments?purpose=Event+Ticket&amount=50000'
       }
     ]
-    // replace any existing posts with the single canonical post
-    write('ecosa_posts', posts)
-
-    // Seed sample jobs
-    const jobs = [
-      {
-        id: `j_${Date.now()}_1`,
-        title: 'Software Engineer',
-        company: 'TUAN Creations',
-        desc: 'Full-stack engineer needed for web and mobile projects. Experience with React/Node required.',
-        poster: 'Keneth Behangana',
-        media: '/sample-job1.svg',
-        postedAt: now
-      },
-      {
-        id: `j_${Date.now()}_2`,
-        title: 'Marketing Officer',
-        company: 'Grandee Online',
-        desc: 'Digital marketing role focusing on social media campaigns and client outreach.',
-        poster: 'Keneth Behangana',
-        postedAt: now
-      }
-    ]
-    const existingJobs = read('ecosa_jobs')
-    write('ecosa_jobs', [...jobs, ...existingJobs])
-
-    // sanitize existing members: remove emails for privacy
-    try {
-      const existingRaw = localStorage.getItem('ecosa_members')
-      if (existingRaw) {
-        const parsed = JSON.parse(existingRaw || '[]')
-        let changed = false
-        for (const m of parsed) {
-          if (m && m.email) { delete m.email; changed = true }
-        }
-        if (changed) write('ecosa_members', parsed)
-      }
-    } catch (e) {}
+    if (!localStorage.getItem('ecosa_posts')) write('ecosa_posts', posts)
 
     if (!localStorage.getItem('ecosa_leaders')) {
       const leaders = [
@@ -1188,29 +1051,6 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
         { id: 'l_outreach', name: 'Benard Mugumya', role: 'Outreach Lead', regime: 'interim' }
       ]
       write('ecosa_leaders', leaders)
-    }
-
-    if (!localStorage.getItem('ecosa_posts')) {
-      const now = new Date().toISOString()
-      const posts = [
-        {
-          id: `p_${Date.now()}_1`,
-          type: 'event',
-          author: 'Behangana Keneth',
-          title: 'ECOSA Networking Dinner',
-          content: 'You\'re invited — ECOSA Networking Dinner. Reconnect and build partnerships. The event will happen on Friday 27th November, 2026. Tickets: UGX 50,000 — register to secure your seat. Venue: SKYz Hotel Naguru.',
-          media: '/sample-event1.svg',
-          createdAt: now,
-          comments: [],
-          likes: [],
-          shares: 0,
-          rsvps: [],
-          eventType: 'register',
-          actionLabel: 'Register',
-          registerUrl: '/payments?purpose=Event+Ticket&amount=50000'
-        }
-      ]
-      write('ecosa_posts', posts)
     }
 
     if (!localStorage.getItem(CHAPTERS_KEY)) {
@@ -1226,7 +1066,8 @@ export async function voteLeader(leaderId: string, voterEmail: string) {
 export async function getResources() {
   try {
     return await api('/resources')
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     return read('ecosa_resources')
   }
 }
@@ -1238,7 +1079,8 @@ export async function addResource(resource: any) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(resource),
     })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const list = read('ecosa_resources')
     list.unshift(resource)
     write('ecosa_resources', list)
@@ -1249,79 +1091,11 @@ export async function addResource(resource: any) {
 export async function deleteResource(resourceId: string) {
   try {
     return await api(`/resources/${encodeURIComponent(resourceId)}`, { method: 'DELETE' })
-  } catch {
+  } catch (error) {
+    useLocalFallbackOrThrow(error)
     const list = read('ecosa_resources')
     const out = list.filter((r: any) => r.id !== resourceId)
     write('ecosa_resources', out)
     return { ok: true }
-  }
-}
-
-// Social interactions: comments, likes, shares (localStorage-backed)
-export async function addComment(postId: string, commenter: string, text: string) {
-  try { await api(`/posts/${postId}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commenter, text }) }) } catch {
-    const posts = read('ecosa_posts')
-    const p = posts.find((x: any) => x.id === postId)
-    if (p) {
-      p.comments = p.comments || []
-      p.comments.push({ id: `c_${Date.now()}`, commenter, text, at: new Date().toISOString() })
-      write('ecosa_posts', posts)
-    }
-  }
-}
-
-export async function toggleLike(postId: string, username: string) {
-  try { await api(`/posts/${postId}/like`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) }) } catch {
-    const posts = read('ecosa_posts')
-    const p = posts.find((x: any) => x.id === postId)
-    if (p) {
-      p.likes = p.likes || []
-      const idx = p.likes.indexOf(username)
-      if (idx >= 0) p.likes.splice(idx, 1)
-      else p.likes.push(username)
-      write('ecosa_posts', posts)
-      return { likes: p.likes }
-    }
-    return { likes: [] }
-  }
-}
-
-export async function sharePost(postId: string, sharer: string) {
-  try { await api(`/posts/${postId}/share`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sharer }) }) } catch {
-    const posts = read('ecosa_posts')
-    const p = posts.find((x: any) => x.id === postId)
-    if (p) {
-      const shared = { id: `p_share_${Date.now()}`, author: sharer, title: `Shared: ${p.title || ''}`, body: p.content || p.body || '', media: p.media || null, sharedFrom: postId, createdAt: new Date().toISOString(), comments: [], likes: [], shares: 0 }
-      posts.unshift(shared)
-      // increment counter on original
-      p.shares = (p.shares || 0) + 1
-      write('ecosa_posts', posts)
-      return shared
-    }
-    return null
-  }
-}
-
-// RSVP: Interested / Going (localStorage-backed)
-export async function addRsvp(postId: string, username: string, status: 'interested' | 'going') {
-  try {
-    await api(`/posts/${postId}/rsvp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, status }) })
-  } catch {
-    const posts = read('ecosa_posts')
-    const p = posts.find((x: any) => x.id === postId)
-    if (p) {
-      p.rsvps = p.rsvps || []
-      // remove any existing rsvp by user
-      const existing = p.rsvps.find((r: any) => r.user === username)
-      if (existing) {
-        existing.status = status
-        existing.at = new Date().toISOString()
-      } else {
-        p.rsvps.push({ id: `r_${Date.now()}`, user: username, status, at: new Date().toISOString() })
-      }
-      write('ecosa_posts', posts)
-      return { ok: true, rsvps: p.rsvps }
-    }
-    return { ok: false }
   }
 }

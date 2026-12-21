@@ -4,15 +4,15 @@ import PostCard from '../components/PostCard'
 
 export default function Community(){
   const [posts,setPosts]=useState<any[]>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
 
   useEffect(()=>{
     let mounted = true
-    ;(async ()=>{
-      try{
-        const p = await getPosts()
-        if(mounted) setPosts(p)
-      }catch(e){}
-    })()
+    getPosts()
+      .then(p=>{ if(mounted) setPosts(p) })
+      .catch(error=>{ if(mounted) setError(error instanceof Error ? error.message : 'Unable to load alumni updates.') })
+      .finally(()=>{ if(mounted) setLoading(false) })
     return ()=>{ mounted=false }
   },[])
 
@@ -34,9 +34,11 @@ export default function Community(){
       </section>
 
       <div style={{ display: 'grid', gap: 16 }}>
-        {posts.length===0 && <div className="card dashboard-empty">No alumni updates yet — check back later.</div>}
+        {loading && <div className="card dashboard-empty" role="status">Loading alumni updates…</div>}
+        {error && <div className="card dashboard-empty" role="alert">{error}</div>}
+        {!loading && !error && posts.length===0 && <div className="card dashboard-empty">No alumni updates yet — check back later.</div>}
         {posts.map((post:any)=> (
-          <PostCard key={post.id} post={post} />
+          <PostCard key={post.id || post._id} post={post} />
         ))}
       </div>
     </div>

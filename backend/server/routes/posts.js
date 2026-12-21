@@ -4,6 +4,12 @@ const Post = require('../models/Post')
 const { addPost: addToStore, listPosts, isDbConnected, upsertPost, removePost } = require('../utils/store')
 const authMiddleware = require('../middleware/auth')
 
+function publicPost(post) {
+  const result = post.toObject ? post.toObject() : { ...post }
+  if (!result.id && result._id) result.id = String(result._id)
+  return result
+}
+
 function seedPosts() {
   if (listPosts().length > 0) return
 
@@ -32,7 +38,7 @@ router.get('/', async (req, res) => {
     const posts = isDbConnected()
       ? await Post.find({ isPublished: true }).sort({ createdAt: -1 })
       : []
-    res.json(isDbConnected() ? posts : listPosts())
+    res.json(isDbConnected() ? posts.map(publicPost) : listPosts().map(publicPost))
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch posts' })
   }
@@ -47,7 +53,7 @@ router.post('/', authMiddleware, async (req, res) => {
     }
     const post = new Post(req.body)
     await post.save()
-    res.status(201).json(post)
+    res.status(201).json(publicPost(post))
   } catch (err) {
     res.status(500).json({ message: 'Failed to create post' })
   }
@@ -62,7 +68,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
       return res.json(post)
     }
     const post = await Post.findByIdAndUpdate(req.params.id, req.body, { new: true })
-    res.json(post)
+    if (!post) return res.status(404).json({ message: 'Post not found' })
+    res.json(publicPost(post))
   } catch (err) {
     res.status(500).json({ message: 'Failed to update post' })
   }

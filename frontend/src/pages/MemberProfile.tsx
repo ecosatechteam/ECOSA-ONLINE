@@ -6,18 +6,31 @@ import { getSharedMemberDetails } from '../utils/memberDetails'
 export default function MemberProfile(){
   const { id } = useParams()
   const [member,setMember] = useState<any>(null)
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState('')
 
   useEffect(()=>{
     let mounted = true
-    if(!id) return
+    setLoading(true)
+    setError('')
+    if(!id) {
+      setLoading(false)
+      return
+    }
     getMembers().then(list=>{
       if(!mounted) return
-      const m = (list||[]).find((x:any)=> x.id === id || x.membershipNumber === id)
+      const m = (list||[]).find((x:any)=> String(x.id || x._id || x.membershipNumber) === id)
       setMember(m)
-    }).catch(()=>{})
+    }).catch(error=>{
+      if(mounted) setError(error instanceof Error ? error.message : 'Unable to load this member profile.')
+    }).finally(()=>{
+      if(mounted) setLoading(false)
+    })
     return ()=>{ mounted=false }
   },[id])
 
+  if(loading) return <div className="card" role="status">Loading member profile…</div>
+  if(error) return <div className="card" role="alert">Unable to load this member profile: {error}</div>
   if(!member) return <div className="card">Alumnus not found</div>
 
   const details = getSharedMemberDetails(member)

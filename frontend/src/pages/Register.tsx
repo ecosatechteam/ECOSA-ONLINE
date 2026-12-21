@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { isValidPhoneNumber } from 'react-phone-number-input'
 import { readProfilePhotoFile, registerMember } from '../services/mockService'
 import PhoneNumberInput from '../components/PhoneNumberInput'
@@ -36,8 +36,8 @@ export default function Register() {
   const [businessName, setBusinessName] = useState('')
   const [businessDescription, setBusinessDescription] = useState('')
   const [chapter, setChapter] = useState('')
-
-  const nav = useNavigate()
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
 
   const handleProfilePhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget
@@ -68,6 +68,7 @@ export default function Register() {
         : yearFrom || yearTo || ''
 
     try {
+      setSubmitting(true)
       await registerMember({
         name,
         email,
@@ -83,14 +84,11 @@ export default function Register() {
           ? businessDescription
           : undefined,
       })
-
-      alert(
-        'Registered successfully. Your details have been added to the members list.'
-      )
-
-      nav('/members')
+      setSubmitted(true)
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Could not register right now. Please try again later.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -101,7 +99,7 @@ export default function Register() {
           <span className="eyebrow">Alumni</span>
           <h1 style={{ margin: '10px 0 8px' }}>Register</h1>
           <p className="muted" style={{ margin: 0, maxWidth: '70ch', lineHeight: 1.8 }}>
-            Fill in your details below to join the ECOSA alumni directory automatically.
+            Submit your details for membership review. Your profile appears in the public directory after an administrator confirms your membership payment.
           </p>
         </div>
         <div className="hero-metric" style={{ minWidth: 220 }}>
@@ -110,7 +108,15 @@ export default function Register() {
         </div>
       </section>
 
-      <div className="card">
+      {submitted ? (
+        <section className="card" role="status" aria-live="polite">
+          <h2>Registration received</h2>
+          <p>
+            Thank you for registering. Your details are pending membership payment confirmation and will appear in the public directory after an administrator confirms payment.
+          </p>
+          <Link className="btn secondary" to="/members">Browse the member directory</Link>
+        </section>
+      ) : <div className="card">
       <form onSubmit={submit} className="dashboard-form">
         <label>Name</label>
         <input
@@ -251,12 +257,12 @@ export default function Register() {
         </select>
 
         <div className="actions">
-          <button className="btn" type="submit">
-            Submit Registration
+          <button className="btn" type="submit" disabled={submitting}>
+            {submitting ? 'Submitting…' : 'Submit Registration'}
           </button>
         </div>
       </form>
-      </div>
+      </div>}
     </div>
   )
 }

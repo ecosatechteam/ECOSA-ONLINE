@@ -38,9 +38,10 @@ function findAdminByEmail(email) {
 
 function upsertMember(member) {
   const memberId = member.id || member._id || member.membershipNumber
+  const memberEmail = String(member.email || '').trim().toLowerCase()
   const existingIndex = state.members.findIndex((item) => (
     (memberId && String(item.id || item._id || item.membershipNumber) === String(memberId))
-    || String(item.email || '').toLowerCase() === String(member.email || '').toLowerCase()
+    || (memberEmail && String(item.email || '').trim().toLowerCase() === memberEmail)
   ))
   if (existingIndex >= 0) {
     state.members[existingIndex] = { ...state.members[existingIndex], ...member }

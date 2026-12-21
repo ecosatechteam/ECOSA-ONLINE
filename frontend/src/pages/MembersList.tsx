@@ -5,9 +5,14 @@ import MemberCard from '../components/MemberCard'
 export default function MembersList(){
   const [members,setMembers]=useState<any[]>([])
   const [query,setQuery]=useState('')
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
   useEffect(()=>{
     let mounted=true
-    getMembers().then(m=>{ if(mounted) setMembers(m) }).catch(()=>{})
+    getMembers()
+      .then(m=>{ if(mounted) setMembers(m) })
+      .catch(error=>{ if(mounted) setError(error instanceof Error ? error.message : 'Unable to load the member directory.') })
+      .finally(()=>{ if(mounted) setLoading(false) })
     return ()=>{ mounted=false }
   },[])
   return (
@@ -29,7 +34,9 @@ export default function MembersList(){
       </section>
 
       <div className="page-stack">
-        {members.length===0 && <div className="card dashboard-empty">No members yet — invite colleagues to join ECOSA</div>}
+        {loading && <div className="card dashboard-empty" role="status">Loading members…</div>}
+        {error && <div className="card dashboard-empty" role="alert">{error}</div>}
+        {!loading && !error && members.length===0 && <div className="card dashboard-empty">No members yet — invite colleagues to join ECOSA</div>}
         {members.filter(m=> (m.name||'').toLowerCase().includes(query.toLowerCase())).map((m,i)=> <MemberCard key={m.id} member={m} index={i+1} />)}
       </div>
     </div>

@@ -100,6 +100,7 @@ function getYearsAtECI(yearsAtECI = '') {
 export default function Dashboard() {
   const navigate = useNavigate()
   const [members, setMembers] = useState<any[]>([])
+  const [loadError, setLoadError] = useState('')
   const [payments, setPayments] = useState<any[]>([])
   const [posts, setPosts] = useState<any[]>([])
   const [resources, setResources] = useState<any[]>([])
@@ -177,38 +178,38 @@ export default function Dashboard() {
   const [memberEditForm, setMemberEditForm] = useState<MemberFormValues>(createEmptyMemberForm)
 
   async function loadData() {
-    await syncBuiltInHeroSlides(builtInHeroSlides)
-    const [memberData, paymentData, postData, resourceData, chapterData, heroSlideState] = await Promise.all([
-      getAllMembers(),
-      getPayments(),
-      getPosts(),
-      getResources(),
-      getChapters(),
-      getHeroSlides(true),
-    ])
-    const [leaderData, projectData] = await Promise.all([
-      getLeaders(),
-      getProjects(),
-    ])
+    setLoadError('')
+    try {
+      await syncBuiltInHeroSlides(builtInHeroSlides)
+      const [memberData, paymentData, postData, resourceData, chapterData, heroSlideState] = await Promise.all([
+        getAllMembers(),
+        getPayments(),
+        getPosts(),
+        getResources(),
+        getChapters(),
+        getHeroSlides(true),
+      ])
+      const [leaderData, projectData] = await Promise.all([
+        getLeaders(),
+        getProjects(),
+      ])
 
-    setMembers(memberData || [])
-    setPayments(paymentData || [])
-    setPosts(postData || [])
-    setResources(resourceData || [])
-    setChapters(chapterData || [])
-    setLeaders(leaderData || [])
-    setProjects(projectData || [])
-    setHeroSlides(heroSlideState.slides || [])
+      setMembers(memberData || [])
+      setPayments(paymentData || [])
+      setPosts(postData || [])
+      setResources(resourceData || [])
+      setChapters(chapterData || [])
+      setLeaders(leaderData || [])
+      setProjects(projectData || [])
+      setHeroSlides(heroSlideState.slides || [])
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load dashboard data.')
+      throw error
+    }
   }
 
   useEffect(() => {
-    let mounted = true
-    loadData().then(() => {
-      if (!mounted) return
-    })
-    return () => {
-      mounted = false
-    }
+    loadData().catch(() => {})
   }, [])
 
   const pendingMembers = members.filter((member) => (member.paymentStatus || '').toLowerCase() !== 'paid')
@@ -257,7 +258,12 @@ export default function Dashboard() {
       basePost.actionLabel = 'Apply now'
     }
 
-    await addPost(basePost)
+    try {
+      await addPost(basePost)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to publish the update.')
+      return
+    }
 
     setTitle('')
     setBody('')
@@ -267,8 +273,12 @@ export default function Dashboard() {
     setActionAmount('50000')
     setJobApplyUrl('/contact')
     setJobCompany('')
-    await loadData()
-    alert('Update published')
+    try {
+      await loadData()
+      alert('Update published')
+    } catch (error) {
+      alert(error instanceof Error ? `Update published, but the dashboard could not refresh: ${error.message}` : 'Update published, but the dashboard could not refresh.')
+    }
   }
 
   const handleUpdateMediaChange = async (file: File | null) => {
@@ -294,6 +304,8 @@ export default function Dashboard() {
     try {
       await confirmPayment(paymentId, 'Manual review by ECOSA Admin')
       await loadData()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to confirm the payment.')
     } finally {
       setBusyPaymentId('')
     }
@@ -344,8 +356,12 @@ export default function Dashboard() {
       confirmedAt: status === 'paid' ? member.confirmedAt || new Date().toISOString() : member.confirmedAt,
     }
 
-    await saveMember(updatedMember)
-    await loadData()
+    try {
+      await saveMember(updatedMember)
+      await loadData()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to update the member status.')
+    }
   }
 
   const getMemberPaymentHistory = (member: any) => {
@@ -759,14 +775,22 @@ export default function Dashboard() {
 
   const handleDeleteResource = async (resourceId: string) => {
     if (!confirm('Delete this resource?')) return
-    await deleteResource(resourceId)
-    await loadData()
+    try {
+      await deleteResource(resourceId)
+      await loadData()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to delete the resource.')
+    }
   }
 
   const handleDeleteUpdate = async (postId: string) => {
     if (!confirm('Delete this update?')) return
-    await deletePost(postId)
-    await loadData()
+    try {
+      await deletePost(postId)
+      await loadData()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to delete the update.')
+    }
   }
 
   const handleHeroSlideSubmit = async (event: React.FormEvent) => {
@@ -875,6 +899,12 @@ export default function Dashboard() {
       </div>
 
       <div className="dashboard-main-content">
+      {loadError && (
+        <div className="card dashboard-empty" role="alert">
+          <p>{loadError}</p>
+          <button type="button" className="btn secondary" onClick={() => loadData().catch(() => {})}>Retry loading dashboard</button>
+        </div>
+      )}
       {!activePanel && (
         <>
           <div className="dashboard-stats">
@@ -1141,7 +1171,9 @@ export default function Dashboard() {
                             <button className="btn secondary" type="button" onClick={() => startMemberEdit(member)}>
                               Edit
                             </button>
-                            {(member.paymentStatus || '').toLowerCase() === 'paid' ? (
+                            {!member.email ? (
+                              <span className="dashboard-list-meta">Add an email to manage payment status</span>
+                            ) : (member.paymentStatus || '').toLowerCase() === 'paid' ? (
                               <button className="btn secondary" type="button" onClick={() => handleMemberStatusChange(member, 'pending')}>
                                 Mark pending
                               </button>

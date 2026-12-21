@@ -90,6 +90,10 @@ function publicMember(member, includeAdminFields = false) {
   delete result.profilePhotoMime
   delete result.profilePhotoDataUrl
   delete result.removeProfilePhoto
+  if (!includeAdminFields) {
+    delete result.email
+    delete result.isAdmin
+  }
   if (includeAdminFields || photoStatus === 'approved') result.profilePhotoStatus = photoStatus
   else delete result.profilePhotoStatus
   if (hasPhoto && photoId && (photoStatus === 'approved' || includeAdminFields)) {
@@ -334,17 +338,34 @@ router.post('/register', async (req, res) => {
 
 router.post('/', authMiddleware, async (req, res) => {
   try {
-    const { photo, error } = parseProfilePhoto(req.body.profilePhotoDataUrl)
+    const body = req.body || {}
+    const email = String(body.email || '').trim().toLowerCase()
+    const memberId = String(body.id || body._id || body.membershipNumber || '').trim()
+    const { photo, error } = parseProfilePhoto(body.profilePhotoDataUrl)
     if (error) return res.status(400).json({ message: error })
 
-    const existing = isDbConnected()
-      ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime')
-      : listMembers().find((member) =>
-        String(member.email || '').toLowerCase() === String(req.body.email || '').toLowerCase()
-      )
+    let existing = null
+    if (isDbConnected()) {
+      if (/^[a-f\d]{24}$/i.test(memberId)) {
+        existing = await Member.findById(memberId).select('+profilePhotoMime')
+      }
+      if (!existing && memberId) {
+        existing = await Member.findOne({ membershipNumber: memberId }).select('+profilePhotoMime')
+      }
+      if (!existing && email) {
+        existing = await Member.findOne({ email }).select('+profilePhotoMime')
+      }
+    } else {
+      existing = listMembers().find((member) => (
+        (memberId && [member.id, member._id, member.membershipNumber].some((id) => String(id || '') === memberId))
+        || (email && String(member.email || '').trim().toLowerCase() === email)
+      )) || null
+    }
     if (existing) {
-      const memberData = { ...req.body }
+      const memberData = { ...body, ...(email ? { email } : {}) }
       delete memberData.profilePhotoDataUrl
+      delete memberData.id
+      delete memberData._id
       delete memberData.membershipNumber
       if (!existing.membershipNumber) existing.membershipNumber = await generateMembershipNumber()
       Object.assign(existing, memberData)
@@ -354,8 +375,14 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.json(publicMember(existing, true))
     }
 
-    const memberData = { ...req.body }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: 'Provide a valid email address for the member' })
+    }
+
+    const memberData = { ...body, email }
     delete memberData.profilePhotoDataUrl
+    delete memberData.id
+    delete memberData._id
     delete memberData.membershipNumber
     memberData.membershipNumber = await generateMembershipNumber()
     const member = new Member(memberData)
@@ -364,7 +391,7 @@ router.post('/', authMiddleware, async (req, res) => {
       const localMember = {
         ...memberData,
         ...(photo ? { profilePhotoData: photo.content.toString('base64'), profilePhotoMime: photo.mime } : {}),
-        _id: req.body.id || Date.now().toString(),
+        _id: memberId || Date.now().toString(),
       }
       return res.status(201).json(publicMember(upsertMember(localMember), true))
     }

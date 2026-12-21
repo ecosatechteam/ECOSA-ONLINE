@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const express = require('express')
 const jwt = require('jsonwebtoken')
+const { listMembers } = require('../server/utils/store')
 
 process.env.NODE_ENV = 'test'
 process.env.JWT_SECRET = 'registration-test-secret-at-least-thirty-two-characters'
@@ -15,6 +16,10 @@ test('registrations receive consecutive membership numbers and stay private unti
   const server = app.listen(0)
   t.after(() => new Promise((resolve) => server.close(resolve)))
   await new Promise((resolve) => server.once('listening', resolve))
+
+  const initialPublicResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`)
+  assert.equal((await initialPublicResponse.json()).length, 20)
+  assert.equal(listMembers().length, 20)
 
   const response = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
     method: 'POST',
@@ -39,6 +44,10 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.equal(member.profilePhotoStatus, undefined)
   assert.equal(member.id, 'registration-test-1')
 
+  const pendingPublicResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`)
+  const pendingPublicMembers = await pendingPublicResponse.json()
+  assert.equal(pendingPublicMembers.some((item) => item.id === member.id), false)
+
   const secondResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -53,6 +62,37 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.equal((await secondResponse.json()).membershipNumber, 'EC-022')
 
   const token = jwt.sign({ email: 'ecosaadmin@gmail.com', role: 'admin' }, process.env.JWT_SECRET)
+  const rosterStatusResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      id: 'EC-001',
+      membershipNumber: 'EC-001',
+      name: 'Agaba Francis',
+      paymentStatus: 'pending',
+    }),
+  })
+  assert.equal(rosterStatusResponse.status, 200, await rosterStatusResponse.clone().text())
+  assert.equal((await rosterStatusResponse.json()).membershipNumber, 'EC-001')
+
+  const restoreRosterStatusResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      id: 'EC-001',
+      membershipNumber: 'EC-001',
+      name: 'Agaba Francis',
+      paymentStatus: 'paid',
+    }),
+  })
+  assert.equal(restoreRosterStatusResponse.status, 200)
+
   const approvalResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`, {
     method: 'POST',
     headers: {
@@ -61,7 +101,7 @@ test('registrations receive consecutive membership numbers and stay private unti
     },
     body: JSON.stringify({
       name: member.name,
-      email: member.email,
+      email: 'registration-test@example.com',
       phone: member.phone,
       gender: 'Other',
       chapter: member.chapter,
@@ -79,12 +119,14 @@ test('registrations receive consecutive membership numbers and stay private unti
     body: JSON.stringify({
       id: 'admin-registration-test',
       name: 'Admin Registered Member',
-      email: 'admin-registration-test@example.com',
+      email: ' ADMIN-REGISTRATION-TEST@EXAMPLE.COM ',
       chapter: 'Kampala',
     }),
   })
   assert.equal(adminRegistrationResponse.status, 201)
-  assert.equal((await adminRegistrationResponse.json()).membershipNumber, 'EC-023')
+  const adminRegisteredMember = await adminRegistrationResponse.json()
+  assert.equal(adminRegisteredMember.membershipNumber, 'EC-023')
+  assert.equal(adminRegisteredMember.email, 'admin-registration-test@example.com')
 
   const allMembersResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members?all=true`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -95,12 +137,16 @@ test('registrations receive consecutive membership numbers and stay private unti
     allMembers.map((item) => item.membershipNumber),
     Array.from({ length: 23 }, (_, index) => `EC-${String(index + 1).padStart(3, '0')}`),
   )
+  assert.equal(allMembers.find((item) => item.membershipNumber === 'EC-021').email, 'registration-test@example.com')
 
   const publicMembersResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members`)
   const publicMembers = await publicMembersResponse.json()
-  const approvedMember = publicMembers.find((item) => item.email === 'registration-test@example.com')
+  const approvedMember = publicMembers.find((item) => item.membershipNumber === 'EC-021')
   assert.ok(approvedMember)
   assert.equal(approvedMember.id, 'registration-test-1')
+  assert.equal(approvedMember.email, undefined)
+  assert.equal(approvedMember.isAdmin, undefined)
+  assert.ok(publicMembers.every((item) => item.email === undefined && item.isAdmin === undefined))
   assert.deepEqual(
     publicMembers.map((item) => item.membershipNumber),
     Array.from({ length: 21 }, (_, index) => `EC-${String(index + 1).padStart(3, '0')}`),
