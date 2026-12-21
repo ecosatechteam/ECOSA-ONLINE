@@ -43,5 +43,6 @@ test('recording a Membership Fee updates the member payment status', async (t) =
 
   assert.equal(response.status, 201)
   assert.equal(member.paymentStatus, 'paid')
+  assert.equal(member.membershipNumber, 'EC-021')
   assert.equal((await response.json()).payment.status, 'paid')
 })

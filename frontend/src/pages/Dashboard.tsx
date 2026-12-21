@@ -342,10 +342,6 @@ export default function Dashboard() {
       ...member,
       paymentStatus: status,
       confirmedAt: status === 'paid' ? member.confirmedAt || new Date().toISOString() : member.confirmedAt,
-      membershipNumber:
-        status === 'paid'
-          ? member.membershipNumber || `EC-${Date.now().toString().slice(-6)}`
-          : member.membershipNumber,
     }
 
     await saveMember(updatedMember)

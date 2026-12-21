@@ -13,6 +13,8 @@ const state = {
   projects: []
 }
 
+let localMembershipSequence = 20
+
 function isDbConnected() {
   return mongoose.connection.readyState === 1
 }
@@ -50,6 +52,11 @@ function upsertMember(member) {
 
 function listMembers() {
   return state.members
+}
+
+function nextLocalMembershipSequence(existingSequence) {
+  localMembershipSequence = Math.max(localMembershipSequence, existingSequence) + 1
+  return localMembershipSequence
 }
 
 function removeMember(memberId) {
@@ -213,6 +220,7 @@ module.exports = {
   findAdminByEmail,
   upsertMember,
   listMembers,
+  nextLocalMembershipSequence,
   removeMember,
   addDeletedRosterMember,
   listDeletedRosterMembers,

@@ -10,6 +10,7 @@ const {
   listDeletedRosterMembers,
   isDbConnected,
 } = require('../utils/store')
+const { generateMembershipNumber } = require('../utils/membershipNumbers')
 const authMiddleware = require('../middleware/auth')
 
 const defaultMembers = [
@@ -172,6 +173,22 @@ function seedMembers(deletedRosterMembers = []) {
   }
 }
 
+function getMembershipSequence(member) {
+  const match = String(member.membershipNumber || '').match(/^EC-(\d+)$/i)
+  if (!match) return null
+  const sequence = Number(match[1])
+  return Number.isSafeInteger(sequence) ? sequence : null
+}
+
+function compareMembershipNumbers(first, second) {
+  const firstSequence = getMembershipSequence(first)
+  const secondSequence = getMembershipSequence(second)
+  if (firstSequence !== null && secondSequence !== null) return firstSequence - secondSequence
+  if (firstSequence !== null) return -1
+  if (secondSequence !== null) return 1
+  return String(first.membershipNumber || '').localeCompare(String(second.membershipNumber || ''))
+}
+
 router.get('/', (req, res, next) => {
   if (req.query.all === 'true') return authMiddleware(req, res, next)
   next()
@@ -195,12 +212,14 @@ router.get('/', (req, res, next) => {
       ? members.map((member) => (member.toObject ? member.toObject() : member))
       : allMembersRequested
         ? listMembers()
-        : listMembers().filter((member) => member.paymentStatus === 'paid' || member.membershipNumber)
+        : listMembers().filter((member) => member.paymentStatus === 'paid')
     const storedIds = new Set(storedMembers.map((member) => member.id || member.membershipNumber || String(member._id)))
     const rosterMembers = defaultMembers.filter((member) =>
       !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id)
     )
-    const result = [...storedMembers, ...rosterMembers].map((member) => publicMember(member, allMembersRequested))
+    const result = [...storedMembers, ...rosterMembers]
+      .map((member) => publicMember(member, allMembersRequested))
+      .sort(compareMembershipNumbers)
     res.json(result)
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch members' })
@@ -282,6 +301,7 @@ router.post('/register', async (req, res) => {
       hasBusiness: body.hasBusiness === true,
       businessName: body.hasBusiness === true ? String(body.businessName || '').trim().slice(0, 160) : '',
       businessDescription: body.hasBusiness === true ? String(body.businessDescription || '').trim().slice(0, 1000) : '',
+      membershipNumber: await generateMembershipNumber(),
       paymentStatus: 'pending',
     }
     const member = new Member(memberData)
@@ -318,18 +338,25 @@ router.post('/', authMiddleware, async (req, res) => {
 
     const existing = isDbConnected()
       ? await Member.findOne({ email: req.body.email }).select('+profilePhotoMime')
-      : null
+      : listMembers().find((member) =>
+        String(member.email || '').toLowerCase() === String(req.body.email || '').toLowerCase()
+      )
     if (existing) {
       const memberData = { ...req.body }
       delete memberData.profilePhotoDataUrl
+      delete memberData.membershipNumber
+      if (!existing.membershipNumber) existing.membershipNumber = await generateMembershipNumber()
       Object.assign(existing, memberData)
       if (photo) applyProfilePhoto(existing, photo)
-      await existing.save()
+      if (isDbConnected()) await existing.save()
+      else upsertMember(existing)
       return res.json(publicMember(existing, true))
     }
 
     const memberData = { ...req.body }
     delete memberData.profilePhotoDataUrl
+    delete memberData.membershipNumber
+    memberData.membershipNumber = await generateMembershipNumber()
     const member = new Member(memberData)
     if (photo) applyProfilePhoto(member, photo)
     if (!isDbConnected()) {

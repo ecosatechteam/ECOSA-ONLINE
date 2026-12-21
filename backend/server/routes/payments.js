@@ -5,6 +5,7 @@ const Payment = require('../models/Payment')
 const Member = require('../models/Member')
 const { upsertPayment, listPayments, upsertMember, listMembers, isDbConnected } = require('../utils/store')
 const { generateReceiptPdf, sendSms, sendWhatsApp, sendEmail } = require('../utils/notifications')
+const { generateMembershipNumber } = require('../utils/membershipNumbers')
 const authMiddleware = require('../middleware/auth')
 
 function seedPayments() {
@@ -28,11 +29,6 @@ function seedPayments() {
       at: now
     })
   })
-}
-
-function generateMembershipNumber() {
-  const stamp = Date.now().toString().slice(-6)
-  return `ECOSA-${stamp}`
 }
 
 function getFlutterwaveSecret() {
@@ -132,7 +128,7 @@ async function confirmVerifiedPayment(payment, transaction) {
   }
 
   member.paymentStatus = 'paid'
-  if (!member.membershipNumber) member.membershipNumber = generateMembershipNumber()
+  if (!member.membershipNumber) member.membershipNumber = await generateMembershipNumber()
   member.confirmedAt = member.confirmedAt || now
   if (isDbConnected() && member.save) await member.save()
   else upsertMember(member)
@@ -206,7 +202,7 @@ router.post('/manual', authMiddleware, async (req, res) => {
     if (isMembershipPayment) {
       member.paymentStatus = 'paid'
       member.confirmedAt = paidAt
-      if (!member.membershipNumber) member.membershipNumber = generateMembershipNumber()
+      if (!member.membershipNumber) member.membershipNumber = await generateMembershipNumber()
       if (isDbConnected()) await member.save()
       else upsertMember(member)
     }
@@ -396,7 +392,7 @@ router.patch('/:id/confirm', authMiddleware, async (req, res) => {
 
     member.paymentStatus = 'paid'
     if (!member.membershipNumber) {
-      member.membershipNumber = generateMembershipNumber()
+      member.membershipNumber = await generateMembershipNumber()
     }
     member.confirmedAt = now
 

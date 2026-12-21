@@ -53,7 +53,7 @@ This repository contains two major parts:
 - Alumni registration supports an optional JPEG, PNG, WebP, or AVIF profile photo (up to 2 MB), plus member contact, education, career, business, and chapter details.
 - Public member profiles show consistent member information and display a profile photo only after an administrator approves it. Profiles show a clear placeholder when a photo has not been provided; photos awaiting approval remain private.
 - In **Review members → View details**, administrators can preview approved or pending photos, approve or decline submissions, edit photos with crop/zoom, position, rotate, flip, brightness, contrast, and saturation controls, and unpublish or republish a photo. Saved edits return to pending approval before public display.
-- The member directory supports searching by name, and member detail views include registration information and payment history for administrators.
+- The member directory supports searching by name; new registrations receive the next sequential EC membership number, and member lists are sorted by that number. Member detail views include registration information and payment history for administrators.
 - Payments offer online Flutterwave checkout for mobile money or cards, and manual Centenary Bank transfer instructions. Membership Fee is the default purpose; the annual membership fee is UGX 20,000. Manual bank payments are verified by ECOSA from the emailed receipt before the dashboard is updated.
 - The dashboard supports recording and reviewing manual payments alongside online payment confirmations. Recording a Membership Fee updates the member's payment status. Payment purposes include Membership Fee, Insurance, Sacco, Project Donation, and Event Ticket.
 

@@ -86,6 +86,7 @@ export type HeroSlideState = {
 const SESS_KEY = 'ecosa_session'
 const ADMIN_TOKEN_KEY = 'ecosa_admin_token'
 const CHAPTERS_KEY = 'ecosa_chapters'
+const MEMBERSHIP_SEQUENCE_KEY = 'ecosa_membership_sequence'
 const DEFAULT_CHAPTERS: Chapter[] = [
   { id: 'chap_kampala', name: 'Kampala', chairperson: 'TBA', members: 0, status: 'Active', description: 'The Kampala Chapter brings together ECOSA members living and working in Kampala and the surrounding areas.' },
   { id: 'chap_ibanda', name: 'Ibanda', chairperson: 'TBA', members: 0, status: 'Active', description: 'The Ibanda Chapter serves members residing in Ibanda District and neighboring areas.' },
@@ -410,14 +411,47 @@ function readPosts() {
 }
 
 // Members
+function getMembershipSequence(membershipNumber: string) {
+  const match = String(membershipNumber || '').match(/^EC-(\d+)$/i)
+  return match ? Number(match[1]) : null
+}
+
+function sortMembersByMembershipNumber(members: any[]) {
+  return [...members].sort((first, second) => {
+    const firstSequence = getMembershipSequence(first.membershipNumber)
+    const secondSequence = getMembershipSequence(second.membershipNumber)
+    if (firstSequence !== null && secondSequence !== null) return firstSequence - secondSequence
+    if (firstSequence !== null) return -1
+    if (secondSequence !== null) return 1
+    return 0
+  })
+}
+
+function nextLocalMembershipNumber() {
+  const storedSequence = Number(localStorage.getItem(MEMBERSHIP_SEQUENCE_KEY))
+  const existingSequence = read('ecosa_members').reduce((max: number, member: any) => {
+    const match = String(member.membershipNumber || '').match(/^EC-(\d{3})$/)
+    return match ? Math.max(max, Number(match[1])) : max
+  }, 20)
+  const nextSequence = Math.max(
+    20,
+    Number.isSafeInteger(storedSequence) ? storedSequence : 20,
+    existingSequence,
+  ) + 1
+  localStorage.setItem(MEMBERSHIP_SEQUENCE_KEY, String(nextSequence))
+  return `EC-${String(nextSequence).padStart(3, '0')}`
+}
+
 export async function getMembers() {
   try {
     const result = await api('/members')
     if (!Array.isArray(result)) throw new Error('Invalid member response from API')
-    if (import.meta.env.PROD) return result.map((member: any) => resolveMemberPhotoUrl(member))
-    const localMembers = read('ecosa_members').filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
-    if (!result.length) return localMembers.map(resolveMemberPhotoUrl)
-    if (result.length >= localMembers.length) return result.map((member: any) => resolveMemberPhotoUrl(member))
+    if (import.meta.env.PROD) return sortMembersByMembershipNumber(result.map((member: any) => resolveMemberPhotoUrl(member)))
+    const localMembers = read('ecosa_members').filter((member: any) => member.paymentStatus === 'paid')
+    if (!result.length) return sortMembersByMembershipNumber(localMembers.map(resolveMemberPhotoUrl))
+    if (result.length >= localMembers.length) {
+      return sortMembersByMembershipNumber(result.map((member: any) => resolveMemberPhotoUrl(member)))
+    }
 
     const serverMembers = new Map(result.map((member: any) => [
       member.membershipNumber || member.id,
@@ -428,15 +462,15 @@ export async function getMembers() {
       const serverMember = serverMembers.get(member.membershipNumber || member.id)
       return serverMember ? { ...serverMember, ...member, _id: serverMember._id } : member
     })
-    return [
+    return sortMembersByMembershipNumber([
       ...reconciledMembers,
       ...result.filter((member: any) => !localIds.has(member.membershipNumber || member.id)),
-    ].map((member: any) => resolveMemberPhotoUrl(member))
+    ].map((member: any) => resolveMemberPhotoUrl(member)))
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
-    return read('ecosa_members')
-      .filter((m: any) => m.paymentStatus === 'paid' || m.membershipNumber)
-      .map((member: any) => resolveMemberPhotoUrl(member))
+    return sortMembersByMembershipNumber(read('ecosa_members')
+      .filter((member: any) => member.paymentStatus === 'paid')
+      .map((member: any) => resolveMemberPhotoUrl(member)))
   }
 }
 
@@ -461,11 +495,13 @@ function resolveMemberPhotoUrl(member: any, includeUnapprovedPhoto = false) {
 export async function getAllMembers() {
   try {
     const result = await api('/members?all=true')
-    if (Array.isArray(result)) return result.map((member: any) => resolveMemberPhotoUrl(member, true))
-    return read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true))
+    if (Array.isArray(result)) {
+      return sortMembersByMembershipNumber(result.map((member: any) => resolveMemberPhotoUrl(member, true)))
+    }
+    return sortMembersByMembershipNumber(read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true)))
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
-    return read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true))
+    return sortMembersByMembershipNumber(read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true)))
   }
 }
 export async function saveMember(m: Member) {
@@ -480,7 +516,10 @@ export async function saveMember(m: Member) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    const localMember = { ...m }
+    const localMember = {
+      ...m,
+      membershipNumber: existing?.membershipNumber || nextLocalMembershipNumber(),
+    }
     if (m.profilePhotoDataUrl) {
       localMember.profilePhotoStatus = 'pending'
       localMember.pendingProfilePhotoDataUrl = m.profilePhotoDataUrl
@@ -660,13 +699,13 @@ export async function confirmPayment(paymentId: string, reference?: string) {
         email,
         phone: updatedPayment.phone || updatedPayment.member?.phone || '',
         paymentStatus: 'paid',
-        membershipNumber: `EC-${Date.now().toString().slice(-6)}`,
+        membershipNumber: nextLocalMembershipNumber(),
         registeredAt: now,
       }
       members.unshift(member)
     } else {
       member.paymentStatus = 'paid'
-      member.membershipNumber = member.membershipNumber || `EC-${Date.now().toString().slice(-6)}`
+      member.membershipNumber = member.membershipNumber || nextLocalMembershipNumber()
       member.registeredAt = member.registeredAt || now
     }
     write('ecosa_members', members)
@@ -692,7 +731,6 @@ export async function recordManualPayment(payment: {
 
 export async function registerMember(m: any) {
   if (!m.id) m.id = Date.now().toString()
-  if (!m.membershipNumber) m.membershipNumber = `EC-${Date.now()}`
   if (!m.registeredAt) m.registeredAt = new Date().toISOString()
   try {
     const result = await api('/members/register', {
@@ -705,7 +743,10 @@ export async function registerMember(m: any) {
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     const list = read('ecosa_members')
     const existing = list.find((x: any) => x.email === m.email)
-    const localMember = { ...m }
+    const localMember = {
+      ...m,
+      membershipNumber: existing?.membershipNumber || nextLocalMembershipNumber(),
+    }
     if (m.profilePhotoDataUrl) {
       localMember.profilePhotoStatus = 'pending'
       localMember.pendingProfilePhotoDataUrl = m.profilePhotoDataUrl
