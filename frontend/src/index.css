@@ -1821,6 +1821,17 @@ select:focus {
     gap: 12px;
   }
 
+  .admin-password-field {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .admin-password-field input {
+    flex: 1;
+    min-width: 0;
+  }
+
   .dashboard-form label {
     margin: 6px 0 -4px;
     color: #344054;
