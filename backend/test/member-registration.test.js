@@ -9,6 +9,18 @@ process.env.JWT_SECRET = 'registration-test-secret-at-least-thirty-two-character
 
 const membersRoute = require('../server/routes/members')
 
+test('roster sync skips unmarked member records and matches stored roster numbers', () => {
+  assert.equal(membersRoute.shouldSyncOfficialRosterMember({}), false)
+  assert.equal(membersRoute.shouldSyncOfficialRosterMember({ officialRosterVersion: '2025-2026' }, '2026-2027'), true)
+  assert.equal(membersRoute.shouldSyncOfficialRosterMember({ officialRosterVersion: '2026-2027' }, '2026-2027'), false)
+
+  const identifiers = membersRoute.getStoredMemberIdentifiers([
+    { _id: 'mongo-object-id', membershipNumber: 'EC-001' },
+  ])
+  assert.equal(identifiers.has('mongo-object-id'), true)
+  assert.equal(identifiers.has('EC-001'), true)
+})
+
 test('registrations receive consecutive membership numbers and stay private until paid', async (t) => {
   const app = express()
   app.use(express.json())

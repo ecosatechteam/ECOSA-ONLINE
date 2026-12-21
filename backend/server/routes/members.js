@@ -125,12 +125,24 @@ function findMemberByProfilePhotoId(id) {
   ) || null)
 }
 
+function shouldSyncOfficialRosterMember(member, version = officialRosterVersion) {
+  return Boolean(member?.officialRosterVersion) && member.officialRosterVersion !== version
+}
+
+function getStoredMemberIdentifiers(members) {
+  return new Set(members.flatMap((member) =>
+    [member.id, member._id, member.membershipNumber]
+      .filter(Boolean)
+      .map(String)
+  ))
+}
+
 function syncOfficialRosterMembers() {
   if (!isDbConnected()) return Promise.resolve()
   if (!officialRosterSync) {
     officialRosterSync = Promise.all(defaultMembers.map(async (rosterMember) => {
       const member = await Member.findOne({ membershipNumber: rosterMember.id }).select('+officialRosterVersion')
-      if (!member || member.officialRosterVersion === officialRosterVersion) return
+      if (!member || !shouldSyncOfficialRosterMember(member)) return
       Object.assign(member, {
         name: rosterMember.name,
         phone: rosterMember.phone,
@@ -218,7 +230,7 @@ router.get('/', (req, res, next) => {
       : allMembersRequested
         ? listMembers()
         : listMembers().filter((member) => member.paymentStatus === 'paid')
-    const storedIds = new Set(storedMembers.map((member) => member.id || member.membershipNumber || String(member._id)))
+    const storedIds = getStoredMemberIdentifiers(storedMembers)
     const rosterMembers = defaultMembers.filter((member) =>
       !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id)
     )
@@ -555,3 +567,5 @@ router.patch('/:id', authMiddleware, async (req, res) => {
 })
 
 module.exports = router
+module.exports.shouldSyncOfficialRosterMember = shouldSyncOfficialRosterMember
+module.exports.getStoredMemberIdentifiers = getStoredMemberIdentifiers
