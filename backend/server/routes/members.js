@@ -85,9 +85,15 @@ function parseProfilePhoto(dataUrl) {
   return { photo: { mime: match[1], content } }
 }
 
+function getYearOfCompletion(yearsAtECI) {
+  const match = String(yearsAtECI || '').trim().match(/^(\d{4})(?:-(\d{4}))?$/)
+  return match?.[2] || match?.[1] || ''
+}
+
 function publicMember(member, includeAdminFields = false) {
   const result = member.toObject ? member.toObject() : { ...member }
   if (!result.id && result._id) result.id = String(result._id)
+  if (!result.yearOfCompletion) result.yearOfCompletion = getYearOfCompletion(result.yearsAtECI)
   const hasPhoto = Boolean(result.profilePhotoMime)
   let photoStatus = result.profilePhotoStatus || 'none'
   const photoId = result.membershipNumber || result.id || result._id
@@ -229,7 +235,7 @@ const memberReportColumns = [
   ['Gender', (member) => member.gender],
   ['Chapter', (member) => member.chapter],
   ['Years at ECI', (member) => member.yearsAtECI],
-  ['Year of Completion', (member) => member.yearOfCompletion],
+  ['Year of Completion', (member) => member.yearOfCompletion || getYearOfCompletion(member.yearsAtECI)],
   ['Profession/Career', (member) => member.employment],
   ['Has Business', (member) => member.hasBusiness ? 'Yes' : 'No'],
   ['Business Name', (member) => member.businessName],
@@ -613,13 +619,15 @@ router.post('/register', async (req, res) => {
       : listMembers().find((member) => String(member.email || '').toLowerCase() === email)
     if (existing) return res.status(409).json({ message: 'A member with this email is already registered' })
 
+    const yearsAtECI = String(body.yearsAtECI || '').trim().slice(0, 40)
     const memberData = {
       name,
       email,
       phone: String(body.phone || '').trim().slice(0, 32),
       gender: String(body.gender || '').trim().slice(0, 64),
       chapter,
-      yearsAtECI: String(body.yearsAtECI || '').trim().slice(0, 40),
+      yearsAtECI,
+      yearOfCompletion: getYearOfCompletion(yearsAtECI),
       employment: String(body.employment || '').trim().slice(0, 160),
       hasBusiness: body.hasBusiness === true,
       businessName: body.hasBusiness === true ? String(body.businessName || '').trim().slice(0, 160) : '',
@@ -681,6 +689,8 @@ router.post('/', authMiddleware, async (req, res) => {
     }
     if (existing) {
       const memberData = { ...body, ...(email ? { email } : {}) }
+      const yearOfCompletion = getYearOfCompletion(memberData.yearsAtECI)
+      if (yearOfCompletion) memberData.yearOfCompletion = yearOfCompletion
       delete memberData.profilePhotoDataUrl
       delete memberData.id
       delete memberData._id
@@ -698,6 +708,8 @@ router.post('/', authMiddleware, async (req, res) => {
     }
 
     const memberData = { ...body, email }
+    const yearOfCompletion = getYearOfCompletion(memberData.yearsAtECI)
+    if (yearOfCompletion) memberData.yearOfCompletion = yearOfCompletion
     delete memberData.profilePhotoDataUrl
     delete memberData.id
     delete memberData._id
@@ -826,18 +838,21 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       if (emailOwner) return res.status(409).json({ message: 'Another member already uses this email address' })
     }
 
+    const yearsAtECI = String(updates.yearsAtECI || '')
     const editableFields = {
       name,
       email,
       phone,
       gender,
       chapter,
-      yearsAtECI: String(updates.yearsAtECI || ''),
+      yearsAtECI,
       employment: String(updates.employment || ''),
       hasBusiness: Boolean(updates.hasBusiness),
       businessName: updates.hasBusiness ? String(updates.businessName || '') : '',
       businessDescription: updates.hasBusiness ? String(updates.businessDescription || '') : '',
     }
+    const yearOfCompletion = getYearOfCompletion(yearsAtECI)
+    if (yearOfCompletion) editableFields.yearOfCompletion = yearOfCompletion
     if (photo) {
       editableFields.profilePhotoData = photo.content
       editableFields.profilePhotoMime = photo.mime

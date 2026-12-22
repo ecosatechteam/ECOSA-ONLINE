@@ -77,6 +77,7 @@ export default function Register() {
         gender,
         chapter,
         yearsAtECI,
+        yearOfCompletion: yearTo || yearFrom || '',
         employment: profession,
         hasBusiness,
         businessName: hasBusiness ? businessName : undefined,

@@ -41,6 +41,8 @@ test('registrations receive consecutive membership numbers and stay private unti
       name: 'Test Member',
       email: 'registration-test@example.com',
       chapter: 'Kampala',
+      yearsAtECI: '2008-2012',
+      yearOfCompletion: '2009',
       paymentStatus: 'paid',
       membershipNumber: 'EC-999',
       profilePhotoStatus: 'approved',
@@ -52,6 +54,7 @@ test('registrations receive consecutive membership numbers and stay private unti
   const member = await response.json()
   assert.equal(member.paymentStatus, 'pending')
   assert.equal(member.membershipNumber, 'EC-021')
+  assert.equal(member.yearOfCompletion, '2012')
   assert.equal(member.isAdmin, undefined)
   assert.equal(member.profilePhotoStatus, undefined)
   assert.equal(member.id, 'registration-test-1')
@@ -133,12 +136,35 @@ test('registrations receive consecutive membership numbers and stay private unti
       name: 'Admin Registered Member',
       email: ' ADMIN-REGISTRATION-TEST@EXAMPLE.COM ',
       chapter: 'Kampala',
+      yearsAtECI: '2010-2014',
+      yearOfCompletion: '2000',
     }),
   })
   assert.equal(adminRegistrationResponse.status, 201)
   const adminRegisteredMember = await adminRegistrationResponse.json()
   assert.equal(adminRegisteredMember.membershipNumber, 'EC-023')
   assert.equal(adminRegisteredMember.email, 'admin-registration-test@example.com')
+  assert.equal(adminRegisteredMember.yearOfCompletion, '2014')
+
+  const completionYearUpdate = await fetch(`http://127.0.0.1:${server.address().port}/api/members/${encodeURIComponent(member.id)}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      originalEmail: 'registration-test@example.com',
+      member: {
+        name: 'Test Member',
+        email: 'registration-test@example.com',
+        gender: 'Other',
+        chapter: 'Kampala',
+        yearsAtECI: '2009-2015',
+      },
+    }),
+  })
+  assert.equal(completionYearUpdate.status, 200)
+  assert.equal((await completionYearUpdate.json()).yearOfCompletion, '2015')
 
   const allMembersResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members?all=true`, {
     headers: { Authorization: `Bearer ${token}` },

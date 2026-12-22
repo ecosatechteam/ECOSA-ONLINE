@@ -48,6 +48,7 @@ test('member reports require admin access and download all supported formats', a
   assert.match(spreadsheet, /A&amp;B &lt;Member&gt;/)
   assert.match(spreadsheet, /Manual &amp; online &lt;support&gt;/)
   assert.match(spreadsheet, /Agaba Francis/)
+  assert.match(spreadsheet, /<Data ss:Type="String">2012<\/Data>/)
 
   const wordResponse = await fetch(`${baseUrl}/api/members/report?format=doc`, { headers })
   assert.equal(wordResponse.status, 200)

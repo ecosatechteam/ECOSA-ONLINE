@@ -433,6 +433,7 @@ export default function Dashboard() {
         yearsAtECI: memberForm.yearFrom && memberForm.yearTo
           ? `${memberForm.yearFrom}-${memberForm.yearTo}`
           : memberForm.yearFrom || memberForm.yearTo || '',
+        yearOfCompletion: memberForm.yearTo || memberForm.yearFrom || '',
         employment: memberForm.employment,
         hasBusiness: memberForm.hasBusiness,
         businessName: memberForm.hasBusiness ? memberForm.businessName : undefined,
@@ -499,6 +500,7 @@ export default function Dashboard() {
           yearsAtECI: memberEditForm.yearFrom && memberEditForm.yearTo
             ? `${memberEditForm.yearFrom}-${memberEditForm.yearTo}`
             : memberEditForm.yearFrom || memberEditForm.yearTo || '',
+          yearOfCompletion: memberEditForm.yearTo || memberEditForm.yearFrom || '',
           employment: memberEditForm.employment,
           hasBusiness: memberEditForm.hasBusiness,
           businessName: memberEditForm.hasBusiness ? memberEditForm.businessName : '',
