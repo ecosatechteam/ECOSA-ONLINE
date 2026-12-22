@@ -179,7 +179,7 @@ const Home: React.FC = () => {
       </section>
 
       <section className="home-actions-heading">
-        <p className="home-section-kicker">YOUR ECOSA JOURNEY</p>
+        <p className="home-section-kicker">YOUR ECOSA JOURNEY STARTS HERE!</p>
         <h2>Connect, grow, and make an impact.</h2>
         <p>Everything you need to take part in the ECOSA network is within reach.</p>
       </section>

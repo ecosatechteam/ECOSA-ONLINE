@@ -921,14 +921,14 @@ export default function Dashboard() {
   ]
 
   const panelMeta = {
-    members: { title: 'Review members', description: 'Check registrations, chapter assignment, and payment status before confirming a record.' },
-    payments: { title: 'Confirm payments', description: 'Approve successful payments to move a member into the verified directory.' },
-    chapters: { title: 'Manage chapters', description: 'Create or update chapter profiles that appear on the public chapters page.' },
-    leaders: { title: 'Manage leaders', description: 'Update the leadership roster shown on the public leaders page.' },
-    projects: { title: 'Manage projects', description: 'Update the active initiative list shown on the public projects page.' },
-    resources: { title: 'Manage resources', description: 'Upload official documents and remove outdated files from the shared resource library.' },
-    updates: { title: 'Publish updates', description: 'Post announcements, events, and jobs for the community feed.' },
-    'hero-slides': { title: 'Manage hero photos', description: 'Add or remove the photos shown in the homepage hero slideshow.' },
+    members: { title: 'Review members', description: 'Check registrations, chapter assignment, and payment status before confirming a record.', publicPath: '/members', publicLabel: 'View member directory' },
+    payments: { title: 'Confirm payments', description: 'Approve successful payments to move a member into the verified directory.', publicPath: '/members', publicLabel: 'View member directory' },
+    chapters: { title: 'Manage chapters', description: 'Create or update chapter profiles that appear on the public chapters page.', publicPath: '/chapters', publicLabel: 'View public chapters' },
+    leaders: { title: 'Manage leaders', description: 'Update the leadership roster shown on the public leaders page.', publicPath: '/leaders', publicLabel: 'View public leaders' },
+    projects: { title: 'Manage projects', description: 'Update the active initiative list shown on the public projects page.', publicPath: '/projects', publicLabel: 'View public initiatives' },
+    resources: { title: 'Manage resources', description: 'Upload official documents and remove outdated files from the shared resource library.', publicPath: '/resources', publicLabel: 'View public resources' },
+    updates: { title: 'Publish updates', description: 'Post announcements, events, and jobs for the community feed.', publicPath: '/community', publicLabel: 'View public updates' },
+    'hero-slides': { title: 'Manage hero photos', description: 'Add or remove the photos shown in the homepage hero slideshow.', publicPath: '/', publicLabel: 'View homepage' },
   } as const
 
   const activeMeta = activePanel ? panelMeta[activePanel] : null
@@ -999,7 +999,12 @@ export default function Dashboard() {
               <h4>{activeMeta.title}</h4>
               <p className="muted">{activeMeta.description}</p>
             </div>
-            <button type="button" className="btn secondary dashboard-panel-back" onClick={() => setActivePanel(null)}>Back to overview</button>
+            <div className="dashboard-actions">
+              <a className="btn secondary" href={activeMeta.publicPath} target="_blank" rel="noopener noreferrer">
+                {activeMeta.publicLabel}
+              </a>
+              <button type="button" className="btn secondary dashboard-panel-back" onClick={() => setActivePanel(null)}>Back to overview</button>
+            </div>
           </div>
 
           {activePanel === 'members' && (

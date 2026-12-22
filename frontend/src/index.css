@@ -1521,6 +1521,8 @@ select:focus {
 .home-actions-heading {
   max-width: 680px;
   padding: 10px 4px 0;
+  margin-inline: auto;
+  text-align: center;
 }
 
 .home-section-kicker {
@@ -1711,9 +1713,8 @@ select:focus {
   content: "";
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.15), transparent 30%),
-    radial-gradient(circle at 12% 100%, rgba(0, 0, 0, 0.13), transparent 44%);
+  background: url('./assets/hero-slides/slide-1.jpg') center/cover no-repeat;
+  opacity: 0.38;
 }
 
 .home-banner-copy,
