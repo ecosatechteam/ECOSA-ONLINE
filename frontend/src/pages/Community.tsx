@@ -11,7 +11,10 @@ export default function Community(){
     let mounted = true
     getPosts()
       .then(p=>{ if(mounted) setPosts(p) })
-      .catch(error=>{ if(mounted) setError(error instanceof Error ? error.message : 'Unable to load alumni updates.') })
+      .catch(error=>{
+        console.error('Unable to load alumni updates.', error)
+        if(mounted) setError('Alumni updates are temporarily unavailable. Please try again later.')
+      })
       .finally(()=>{ if(mounted) setLoading(false) })
     return ()=>{ mounted=false }
   },[])

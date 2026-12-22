@@ -60,7 +60,7 @@ This repository contains two major parts:
 ### Backend integration
 
 - The frontend service wrapper calls `VITE_API_BASE`; local development defaults to `http://localhost:4000/api`.
-- Production builds require `VITE_API_BASE`. Production API failures are surfaced rather than reported as successful local-only writes.
+- Production builds use `frontend/.env.production` to target the Render API. Set `VITE_API_BASE` in the hosting environment to override that default for custom deployments. Production API failures are surfaced rather than reported as successful local-only writes.
 - The frontend may use browser `localStorage` for demo data during development only. Production data and payment confirmation require the API and MongoDB.
 - Members, payments, posts, chapters, leaders, projects, resources, and hero photos are persisted in MongoDB in production. The API seeds the initial admin-managed content once; development can still use in-memory fallback data when MongoDB is unavailable.
 
@@ -127,7 +127,7 @@ This project is configured for static deployment with Vercel using `vercel.json`
 - Build command: `npm run build`
 - Output directory: `frontend/dist`
 - SPA fallback: handled by Vercel routes
-- Required environment variable: `VITE_API_BASE`, set to the deployed backend URL ending in `/api` (for example `https://ecosa-api.onrender.com/api`). Set it before building/redeploying the frontend.
+- Default API URL: `https://ecosa-api.onrender.com/api`, configured in `frontend/.env.production`. Set `VITE_API_BASE` in Vercel to override it for a different backend, then redeploy.
 
 ### Netlify
 
@@ -149,7 +149,7 @@ The repository includes `netlify.toml` for Netlify static hosting.
    - `PUBLIC_APP_URL`: the HTTPS Vercel site URL.
    - Flutterwave credentials and `FLUTTERWAVE_REDIRECT_URL` before enabling online checkout. Bank transfer instructions remain available without Flutterwave.
    - SMTP settings if password reset email is required. Set `MAIL_FROM` to a sender accepted by the SMTP provider.
-4. In Vercel, set `VITE_API_BASE` to `https://<your-render-service>.onrender.com/api` and redeploy the frontend. The frontend build embeds this value.
+4. For a custom backend, set `VITE_API_BASE` in Vercel to `https://<your-render-service>.onrender.com/api` and redeploy the frontend. The frontend build embeds this value.
 5. In Flutterwave, set the webhook URL to `https://<your-render-service>.onrender.com/api/payments/webhook` and enable `charge.completed` notifications. Use the exact webhook secret hash configured with Flutterwave; the backend checks the webhook header and verifies transaction reference, amount, currency, and final status with Flutterwave before confirming membership.
 6. Confirm `https://<your-render-service>.onrender.com/api/health` reports `{"ok":true,"database":"connected"}` before inviting users.
 
@@ -159,5 +159,5 @@ Production startup requires MongoDB, a strong JWT secret, an HTTPS frontend URL,
 
 - `frontend/src/services/mockService.ts` is the central data access layer. Use it for all member, payment, auth, post, job, leader, and resource operations.
 - The frontend is designed to work both as a demo using local browser storage and as a frontend to an Express backend.
-- The backend can use in-memory storage only in local development. Production requires MongoDB and a configured `VITE_API_BASE`.
+- The backend can use in-memory storage only in local development. Production requires MongoDB and a configured API endpoint.
 # ECOSA-ONLINE
