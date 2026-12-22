@@ -1,5 +1,6 @@
 import React from "react";
 import ECOSA_CONTACTS from '../data/ecosaContacts'
+import ContactActions from '../components/ContactActions'
 
 export default function Contact() {
   return (
@@ -19,7 +20,8 @@ export default function Contact() {
           <article key={phone} className="card feature-card">
             <span className="feature-kicker">{role}</span>
             <h3>{name}</h3>
-            <p><a href={`tel:${phone}`}>{displayPhone}</a></p>
+            <p>{displayPhone}</p>
+            <ContactActions name={name} phone={phone} />
           </article>
         ))}
 

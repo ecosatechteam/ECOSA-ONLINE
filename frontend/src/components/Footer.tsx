@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import Icon from "./Icon";
 import ECOSA_CONTACTS from "../data/ecosaContacts";
+import ContactActions from "./ContactActions";
 
 const Footer: React.FC = () => {
   return (
@@ -76,13 +77,16 @@ const Footer: React.FC = () => {
           <h4>Contact</h4>
 
           {ECOSA_CONTACTS.map(({ name, role, phone, displayPhone }) => (
-            <p key={phone}>
-              <Icon name="phone" size={16} />{' '}
-              <a href={`tel:${phone}`}>
-                {displayPhone}<br />
-                {name} - {role}
-              </a>
-            </p>
+            <div className="footer-contact" key={phone}>
+              <Icon name="phone" size={16} />
+              <div>
+                <a href={`tel:${phone}`}>
+                  {displayPhone}<br />
+                  {name} - {role}
+                </a>
+                <ContactActions name={name} phone={phone} />
+              </div>
+            </div>
           ))}
           <p><Icon name="mail" size={16} /> <a href="mailto:ecosaadmin@gmail.com">ecosaadmin@gmail.com</a></p>
 
