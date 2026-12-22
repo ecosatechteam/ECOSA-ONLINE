@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 export default function MemberCard({member, index}:{member:any, index?:number}){
   const memberId = member.id || member._id || member.membershipNumber
   return (
-    <div className="card feature-card" style={{marginBottom:12}}>
+    <div className="card feature-card member-card">
       <div style={{display:'flex',justifyContent:'space-between',gap:16,alignItems:'flex-start'}}>
         <div>
           <span className="feature-kicker">{member.chapter || 'Alumnus'}</span>

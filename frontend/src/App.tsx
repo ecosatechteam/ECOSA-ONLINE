@@ -80,27 +80,14 @@ export default function App() {
           <Route
             path="*"
             element={
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "80px 20px",
-                }}
-              >
-                <h1
-                  style={{
-                    fontSize: "72px",
-                    color: "#0b5fff",
-                    marginBottom: "10px",
-                  }}
-                >
-                  404
-                </h1>
-
-                <h2>Page Not Found</h2>
-
-                <p style={{ color: "#6b7280" }}>
-                  Sorry, the page you're looking for doesn't exist.
-                </p>
+              <div className="card section-hero not-found-page">
+                <div>
+                  <h1>404</h1>
+                  <h2>Page Not Found</h2>
+                  <p className="muted">
+                    Sorry, the page you're looking for doesn't exist.
+                  </p>
+                </div>
               </div>
             }
           />

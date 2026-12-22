@@ -58,7 +58,7 @@ export default function About() {
             The committee developed the constitution, governance structures, and legal registration process that led to ECOSA being officially recognized by the Uganda Registration Services Bureau in 2023.
           </p>
 
-          <div className="dashboard-list" style={{ marginTop: 4 }}>
+          <div className="dashboard-list about-values" style={{ marginTop: 4 }}>
             {['Unity', 'Integrity', 'Professionalism', 'Service', 'Accountability', 'Innovation', 'Teamwork'].map((value) => (
               <div key={value} className="dashboard-list-item">
                 <strong>{value}</strong>

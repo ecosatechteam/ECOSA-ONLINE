@@ -41,42 +41,42 @@ export default function PostCard({post,refresh}:{post:any,refresh?:()=>void}){
   const tag = (post.type || 'announcement').toString().toUpperCase()
 
   return (
-    <div className="card" style={{marginBottom:12}}>
-      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+    <article className="card community-post-card">
+      <div className="community-post-header">
         <div>
-          <div style={{fontWeight:700}}><MemberLink name={post.author} /></div>
-          <div style={{color:'#6b7280',fontSize:12}}>{formatTime(post.createdAt)}</div>
+          <div className="community-post-author"><MemberLink name={post.author} /></div>
+          <div className="community-post-time">{formatTime(post.createdAt)}</div>
         </div>
         <div className="dashboard-chip">{tag}</div>
       </div>
-      <div style={{marginTop:8, fontWeight: 400}}>{post.title || post.content || post.body}</div>
-      {post.content && <div style={{marginTop:8}}>{post.content}</div>}
-      {post.body && post.body !== post.content && <div style={{marginTop:8}}>{post.body}</div>}
-      {post.company && <div style={{marginTop:8, color:'#6b7280'}}>Company: {post.company}</div>}
+      <div className="community-post-title">{post.title || post.content || post.body}</div>
+      {post.content && <div className="community-post-copy">{post.content}</div>}
+      {post.body && post.body !== post.content && <div className="community-post-copy">{post.body}</div>}
+      {post.company && <div className="community-post-company">Company: {post.company}</div>}
       {media && (
-        <div style={{display:'flex',gap:8,marginTop:8,flexWrap:'wrap'}}>
+        <div className="community-post-media">
           {mediaSrc && (
-            <div style={{maxWidth:420}}>
-              {mediaIsVideo ? <video src={mediaSrc} style={{width:'100%',borderRadius:6}} controls /> : <img src={mediaSrc} style={{width:'100%',borderRadius:6}} alt="post media" />}
+            <div className="community-post-media-item">
+              {mediaIsVideo ? <video src={mediaSrc} controls /> : <img src={mediaSrc} alt="post media" />}
             </div>
           )}
           {Array.isArray(post.media) && post.media.length>0 && post.media.map((m:any,idx:number)=> (
-            <div key={idx} style={{maxWidth:200}}>
-              {m.type && m.type.startsWith && m.type.startsWith('image/') ? <img src={m.data} style={{width:'100%',borderRadius:6}} alt="post media"/> : (m.data ? <video src={m.data} style={{width:'100%'}} controls /> : null)}
+            <div key={idx} className="community-post-media-item">
+              {m.type && m.type.startsWith && m.type.startsWith('image/') ? <img src={m.data} alt="post media"/> : (m.data ? <video src={m.data} controls /> : null)}
             </div>
           ))}
           {typeof post.media === 'object' && !Array.isArray(post.media) && post.media !== null && (
             // single media object with {type,data} or just a url
             (post.media.data || post.media.url) ? (
-              <div style={{maxWidth:400}}>
-                <img src={post.media.data || post.media.url} style={{width:'100%',borderRadius:6}} alt="post media" />
+              <div className="community-post-media-item">
+                <img src={post.media.data || post.media.url} alt="post media" />
               </div>
             ) : null
           )}
         </div>
       )}
 
-      <div style={{display:'flex',gap:8,marginTop:8,alignItems:'center'}}>
+      <div className="community-post-actions">
         {actionUrl ? (
           actionUrl.startsWith('/') ? (
             <Link className="btn" to={actionUrl}>{actionLabel || 'Open'}</Link>
@@ -86,6 +86,6 @@ export default function PostCard({post,refresh}:{post:any,refresh?:()=>void}){
         ) : null}
       </div>
 
-    </div>
+    </article>
   )
 }

@@ -15,6 +15,8 @@ export default function MembersList(){
       .finally(()=>{ if(mounted) setLoading(false) })
     return ()=>{ mounted=false }
   },[])
+  const filteredMembers = members.filter(m=> (m.name||'').toLowerCase().includes(query.toLowerCase()))
+
   return (
     <div className="page-stack">
       <section className="card section-hero">
@@ -37,7 +39,9 @@ export default function MembersList(){
         {loading && <div className="card dashboard-empty" role="status">Loading members…</div>}
         {error && <div className="card dashboard-empty" role="alert">{error}</div>}
         {!loading && !error && members.length===0 && <div className="card dashboard-empty">No members yet — invite colleagues to join ECOSA</div>}
-        {members.filter(m=> (m.name||'').toLowerCase().includes(query.toLowerCase())).map((m,i)=> <MemberCard key={m.id} member={m} index={i+1} />)}
+        <div className="member-directory-grid">
+          {filteredMembers.map((m,i)=> <MemberCard key={m.id} member={m} index={i+1} />)}
+        </div>
       </div>
     </div>
   )
