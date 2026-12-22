@@ -1,5 +1,11 @@
 const ECOSA_CONTACTS = [
   {
+    name: 'Behangana Keneth',
+    role: 'ECOSA Tech Lead',
+    phone: '+256753414058',
+    displayPhone: '+256 753 414 058',
+  },
+  {
     name: 'Musinguzi Victor',
     role: 'ECOSA Office Attendant',
     phone: '+256785646139',
@@ -16,12 +22,6 @@ const ECOSA_CONTACTS = [
     role: 'ECOSA Patron',
     phone: '+256776759901',
     displayPhone: '+256 776 759 901',
-  },
-  {
-    name: 'Behangana Keneth',
-    role: 'ECOSA Tech Lead',
-    phone: '+256753414058',
-    displayPhone: '+256 753 414 058',
   },
 ] as const
 

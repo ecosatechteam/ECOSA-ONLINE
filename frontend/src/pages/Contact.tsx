@@ -14,7 +14,7 @@ export default function Contact() {
         </div>
       </section>
 
-      <section className="feature-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      <section className="feature-grid contact-grid">
         {ECOSA_CONTACTS.map(({ name, role, phone, displayPhone }) => (
           <article key={phone} className="card feature-card">
             <span className="feature-kicker">{role}</span>
