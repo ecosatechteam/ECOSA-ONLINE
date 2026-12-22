@@ -1116,8 +1116,8 @@ select:focus {
 
 .home-hero-copy h1 {
   margin: 18px 0 18px;
-  font-size: clamp(3.2rem, 5vw, 6rem);
-  line-height: 0.94;
+  font-size: clamp(3rem, 4.4vw, 5rem);
+  line-height: 0.98;
   letter-spacing: -0.06em;
   font-weight: 900;
   color: #ffffff;
@@ -1395,9 +1395,9 @@ select:focus {
 
 .home-why-intro h2 {
   margin: 0 0 18px;
-  font-size: clamp(2.3rem, 3vw, 4rem);
-  line-height: 1.02;
-  letter-spacing: -0.05em;
+  font-size: clamp(1.9rem, 2.4vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
   color: #0f172a;
 }
 
@@ -1477,8 +1477,9 @@ select:focus {
   content: "";
   position: absolute;
   inset: 0;
-  background: url('https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=80') center/cover no-repeat;
-  opacity: 0.18;
+  background:
+    radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.15), transparent 30%),
+    radial-gradient(circle at 12% 100%, rgba(0, 0, 0, 0.13), transparent 44%);
 }
 
 .home-banner-copy,
