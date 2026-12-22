@@ -1,5 +1,6 @@
 const express = require('express')
 const router = express.Router()
+const PDFDocument = require('pdfkit')
 const Member = require('../models/Member')
 const DeletedRosterMember = require('../models/DeletedRosterMember')
 const MembershipNumberOverride = require('../models/MembershipNumberOverride')
@@ -219,6 +220,161 @@ function compareMembershipNumbers(first, second) {
   if (secondSequence !== null) return 1
   return String(first.membershipNumber || '').localeCompare(String(second.membershipNumber || ''))
 }
+
+const memberReportColumns = [
+  ['Membership Number', (member) => member.membershipNumber || member.id || member._id],
+  ['Name', (member) => member.name],
+  ['Email', (member) => member.email],
+  ['Phone', (member) => member.phone],
+  ['Gender', (member) => member.gender],
+  ['Chapter', (member) => member.chapter],
+  ['Years at ECI', (member) => member.yearsAtECI],
+  ['Year of Completion', (member) => member.yearOfCompletion],
+  ['Profession/Career', (member) => member.employment],
+  ['Has Business', (member) => member.hasBusiness ? 'Yes' : 'No'],
+  ['Business Name', (member) => member.businessName],
+  ['Business Description', (member) => member.businessDescription],
+  ['Payment Status', (member) => member.paymentStatus],
+  ['Profile Photo Status', (member) => member.profilePhotoStatus],
+  ['Registered At', (member) => member.registeredAt || member.createdAt],
+  ['Last Updated', (member) => member.updatedAt],
+  ['Payment Confirmed At', (member) => member.confirmedAt],
+]
+
+function reportValue(value) {
+  if (value === undefined || value === null || value === '') return ''
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString()
+  return String(value)
+}
+
+function escapeXml(value) {
+  return reportValue(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+function escapeHtml(value) {
+  return reportValue(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function createReportRows(members) {
+  return members.map((member) => {
+    const record = member.toObject ? member.toObject() : member
+    return memberReportColumns.map(([, getValue]) => reportValue(getValue(record)))
+  })
+}
+
+function sendSpreadsheetReport(res, rows, generatedAt) {
+  const headers = memberReportColumns.map(([label]) => label)
+  const xmlRows = [headers, ...rows].map((row) =>
+    `<Row>${row.map((value) => `<Cell><Data ss:Type="String">${escapeXml(value)}</Data></Cell>`).join('')}</Row>`
+  ).join('')
+  const content = `<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Members"><Table>${xmlRows}</Table></Worksheet></Workbook>`
+  res.type('application/vnd.ms-excel; charset=utf-8')
+    .set('Content-Disposition', `attachment; filename="ecosa-membership-report-${generatedAt}.xls"`)
+    .set('Cache-Control', 'no-store')
+    .send(content)
+}
+
+function sendWordReport(res, rows, generatedAt) {
+  const headers = memberReportColumns.map(([label]) => label)
+  const tableRows = [headers, ...rows].map((row, rowIndex) =>
+    `<tr>${row.map((value) => rowIndex === 0
+      ? `<th>${escapeHtml(value)}</th>`
+      : `<td>${escapeHtml(value)}</td>`).join('')}</tr>`
+  ).join('')
+  const content = `<!doctype html><html><head><meta charset="utf-8"><title>ECOSA Membership Database Report</title><style>body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body><h1>ECOSA Membership Database Report</h1><p>Generated ${escapeHtml(generatedAt)}. Confidential member information - handle securely.</p><table>${tableRows}</table></body></html>`
+  res.type('application/msword; charset=utf-8')
+    .set('Content-Disposition', `attachment; filename="ecosa-membership-report-${generatedAt}.doc"`)
+    .set('Cache-Control', 'no-store')
+    .send(content)
+}
+
+function sendPdfReport(res, rows, generatedAt) {
+  const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36 })
+  res.type('application/pdf')
+    .set('Content-Disposition', `attachment; filename="ecosa-membership-report-${generatedAt}.pdf"`)
+    .set('Cache-Control', 'no-store')
+  doc.on('error', (error) => {
+    console.error('Failed to generate member report PDF:', error)
+    if (res.headersSent) res.destroy(error)
+    else res.status(500).json({ message: 'Failed to generate member report' })
+  })
+  doc.pipe(res)
+  doc.font('Helvetica-Bold').fontSize(18).text('ECOSA Membership Database Report')
+  doc.moveDown(0.3)
+  doc.font('Helvetica').fontSize(9).text(`Generated ${generatedAt} | ${rows.length} members | Confidential member information - handle securely.`)
+  doc.moveDown()
+
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right
+  for (const row of rows) {
+    const memberNumber = row[0] || 'No membership number'
+    const name = row[1] || 'Unnamed member'
+    const details = memberReportColumns.slice(2).map(([label], index) =>
+      `${label}: ${row[index + 2] || 'Not provided'}`
+    ).join(' | ')
+    const detailHeight = doc.heightOfString(details, { width, font: 'Helvetica', fontSize: 8 })
+    if (doc.y + 24 + detailHeight > doc.page.height - doc.page.margins.bottom) doc.addPage()
+    doc.font('Helvetica-Bold').fontSize(9).text(`${memberNumber} - ${name}`)
+    doc.font('Helvetica').fontSize(8).text(details, { width })
+    doc.moveDown(0.6)
+  }
+  doc.end()
+}
+
+router.get('/report', authMiddleware, async (req, res) => {
+  try {
+    const format = String(req.query.format || '').toLowerCase()
+    if (!['pdf', 'xls', 'doc'].includes(format)) {
+      return res.status(400).json({ message: 'Choose pdf, xls, or doc as the report format' })
+    }
+
+    const deletedRosterMembers = isDbConnected()
+      ? await DeletedRosterMember.distinct('membershipNumber')
+      : listDeletedRosterMembers()
+    seedMembers(deletedRosterMembers)
+    await syncOfficialRosterMembers()
+
+    const storedMembers = isDbConnected()
+      ? (await Member.find({}).sort({ createdAt: -1 }).lean())
+      : listMembers().slice()
+    const overrides = isDbConnected()
+      ? await MembershipNumberOverride.find({}).lean()
+      : []
+    const overrideMap = new Map(overrides.map((override) => [override._id, override.membershipNumber]))
+    if (!isDbConnected()) {
+      for (const rosterMember of defaultMembers) {
+        const override = getRosterMembershipNumberOverride(rosterMember.id)
+        if (override) overrideMap.set(rosterMember.id, override.membershipNumber)
+      }
+    }
+    const storedIds = getStoredMemberIdentifiers(storedMembers)
+    const rosterMembers = defaultMembers
+      .filter((member) => !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id))
+      .map((member) => ({
+        ...member,
+        membershipNumber: overrideMap.get(member.id) || member.membershipNumber,
+      }))
+    const members = [...storedMembers, ...rosterMembers].sort(compareMembershipNumbers)
+    const rows = createReportRows(members)
+    const generatedAt = new Date().toISOString().slice(0, 10)
+
+    if (format === 'xls') return sendSpreadsheetReport(res, rows, generatedAt)
+    if (format === 'doc') return sendWordReport(res, rows, generatedAt)
+    sendPdfReport(res, rows, generatedAt)
+  } catch (error) {
+    console.error('Failed to generate member report:', error)
+    if (!res.headersSent) res.status(500).json({ message: 'Failed to generate member report' })
+  }
+})
 
 router.get('/', (req, res, next) => {
   if (req.query.all === 'true') return authMiddleware(req, res, next)

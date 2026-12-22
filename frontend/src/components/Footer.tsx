@@ -75,7 +75,7 @@ const Footer: React.FC = () => {
           <h4>Contact</h4>
 
           <p><Icon name="phone" size={16} /> <a href="tel:+256753414058">+256 753 414 058</a></p>
-          <p><Icon name="mail" size={16} /> info@ecosa.org</p>
+          <p><Icon name="mail" size={16} /> <a href="mailto:ecosaadmin@gmail.com">ecosaadmin@gmail.com</a></p>
 
           <p>
             <Icon name="map-pin" size={16} /> Equatorial College Ibanda

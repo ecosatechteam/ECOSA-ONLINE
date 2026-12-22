@@ -1,27 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { isValidPhoneNumber } from 'react-phone-number-input'
-import { createPaymentCheckout, verifyPayment } from '../services/mockService'
-import PhoneNumberInput from '../components/PhoneNumberInput'
-
-const purposeOptions = ['Membership Fee', 'Insurance', 'Sacco', 'Project Donation', 'Event Ticket'] as const
-type Purpose = typeof purposeOptions[number]
+import { verifyPayment } from '../services/mockService'
 
 export default function Payments(){
   const [searchParams] = useSearchParams()
-  const requestedPurpose = searchParams.get('purpose')
-  const initialPurpose: Purpose = purposeOptions.includes(requestedPurpose as Purpose) ? (requestedPurpose as Purpose) : 'Membership Fee'
-  const initialAmount = searchParams.get('amount') || '20000'
-
-  const [name,setName]=useState('')
-  const [email,setEmail]=useState('')
-  const [phone,setPhone]=useState('')
-  const [years,setYears]=useState('')
-  const [amount,setAmount]=useState(initialAmount)
-  const [purpose,setPurpose]=useState<Purpose>(initialPurpose)
   const [paymentRoute,setPaymentRoute]=useState<'bank'|'checkout'>('bank')
-  const [method,setMethod]=useState<'mobile'|'card'>('mobile')
-  const [submitting,setSubmitting]=useState(false)
   const [paymentMessage,setPaymentMessage]=useState('')
   const [paymentError,setPaymentError]=useState('')
   const [paymentConfirmed,setPaymentConfirmed]=useState(false)
@@ -55,42 +38,6 @@ export default function Payments(){
       })
     return () => { active = false }
   }, [searchParams])
-
-  const submit = async (e:React.FormEvent)=>{
-    e.preventDefault()
-    setPaymentError('')
-    if(!name.trim() || !email.trim() || !amount) {
-      setPaymentError('Provide your name, email, and amount.')
-      return
-    }
-    if(!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) {
-      setPaymentError('Enter a whole-number amount greater than zero.')
-      return
-    }
-    if(method==='mobile' && (!phone.trim() || !isValidPhoneNumber(phone))) {
-      setPaymentError('Choose a country code and enter a valid phone number for mobile money.')
-      return
-    }
-
-    setSubmitting(true)
-    try {
-      const result = await createPaymentCheckout({
-        memberName: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        purpose,
-        amount: Number(amount),
-        method,
-      })
-      if (typeof result?.checkoutUrl !== 'string') {
-        throw new Error('The payment provider did not return a checkout link.')
-      }
-      window.location.assign(result.checkoutUrl)
-    } catch (error) {
-      setPaymentError(error instanceof Error ? error.message : 'Could not start checkout. Please try again.')
-      setSubmitting(false)
-    }
-  }
 
   return (
     <div className="page-stack">
@@ -127,18 +74,22 @@ export default function Payments(){
               </button>
               <button
                 type="button"
-                aria-pressed={paymentRoute === 'checkout'}
+                aria-disabled="true"
                 className={`field-btn payment-option payment-route-option${paymentRoute === 'checkout' ? ' active' : ''}`}
-                onClick={() => { setPaymentRoute('checkout'); setPaymentMessage(''); setPaymentError('') }}
+                disabled
               >
                 <span className="quick-checkout-logos">
                   <img src="/mtn-or-airtel.JPG" alt="MTN or Airtel Money" />
                   <img src="/visa-or-mastercard.JPG" alt="Visa or Mastercard" />
                 </span>
-                <strong>Quick Payment Checkout</strong>
-                <span>Pay online with mobile money or card</span>
+                <strong>Quick Payment Checkout - Not Yet Activated</strong>
+                <span>Please pay manually using the Centenary Bank instructions.</span>
               </button>
             </div>
+            <p role="status" className="bank-transfer-manual-note">
+              Quick payment checkout is not yet activated. Please pay manually to Centenary Bank and email your payment receipt to{' '}
+              <a href="mailto:ecosaadmin@gmail.com">ecosaadmin@gmail.com</a>.
+            </p>
           </>
         )}
 
@@ -166,38 +117,6 @@ export default function Payments(){
           </section>
         )}
 
-        {!paymentConfirmed && paymentRoute === 'checkout' && (
-          <form onSubmit={submit} className="dashboard-form payment-details-form">
-            <label>Name</label>
-            <input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required />
-            <label>Email</label>
-            <input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required />
-            <label>Years at ECI</label>
-            <input value={years} onChange={e=>setYears(e.target.value)} placeholder="e.g. 2008-2012" />
-            <label>Payment purpose</label>
-            <select value={purpose} onChange={e=>setPurpose(e.target.value as Purpose)}>
-              {purposeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-            <label>Amount (UGX)</label>
-            <input type="number" min="1" step="1" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="20000" required />
-
-            <label style={{marginTop:8}}>Quick payment method</label>
-            <div className="payment-options gateway-options">
-              <button type="button" aria-pressed={method==='mobile'} className={`field-btn payment-option${method==='mobile' ? ' active' : ''}`} onClick={()=>{setMethod('mobile');setPaymentMessage('')}}>
-                <img className="payment-option-logo" src="/mtn-or-airtel.JPG" alt="MTN or Airtel" />
-              </button>
-              <button type="button" aria-pressed={method==='card'} className={`field-btn payment-option${method==='card' ? ' active' : ''}`} onClick={()=>{setMethod('card');setPaymentMessage('')}}>
-                <img className="payment-option-logo" src="/visa-or-mastercard.JPG" alt="Visa or Mastercard" />
-              </button>
-            </div>
-            <label htmlFor="payment-phone">Phone {method === 'mobile' ? '(select country code first)' : '(optional)'}</label>
-            <PhoneNumberInput id="payment-phone" value={phone} onChange={setPhone} required={method === 'mobile'} />
-            <div className="actions"><button className="btn" disabled={submitting}>{submitting ? 'Connecting to Flutterwave...' : method==='card' ? 'Pay with Card' : 'Pay with Mobile Money'}</button></div>
-          </form>
-        )}
-        {paymentRoute === 'checkout' && (
-          <p style={{color:'#6b7280',marginTop:12}}>Payments will record your alumni details and update the alumni directory automatically after provider confirmation.</p>
-        )}
       </div>
     </div>
   )

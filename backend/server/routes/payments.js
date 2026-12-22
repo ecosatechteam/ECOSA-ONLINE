@@ -240,70 +240,9 @@ router.post('/manual', authMiddleware, async (req, res) => {
 })
 
 router.post('/checkout', async (req, res) => {
-  try {
-    const member = req.body?.member || {}
-    const payment = req.body?.payment || {}
-    const amount = Number(payment.amount)
-    const email = String(member.email || '').trim().toLowerCase()
-    const name = String(member.name || '').trim()
-    const phone = String(payment.phone || member.phone || '').trim()
-    const method = payment.method
-
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isSafeInteger(amount) || amount <= 0) {
-      return res.status(400).json({ message: 'Provide a valid name, email, and whole-number UGX amount' })
-    }
-    if (!['mobile', 'card'].includes(method) || (method === 'mobile' && !/^\+[1-9]\d{7,14}$/.test(phone))) {
-      return res.status(400).json({ message: 'Select a supported payment method and provide a phone number for mobile money' })
-    }
-    if (!getFlutterwaveSecret() || !process.env.FLUTTERWAVE_WEBHOOK_SECRET) {
-      return res.status(503).json({ message: 'Online payments are not configured. Please contact ECOSA.' })
-    }
-
-    const redirectUrl = process.env.FLUTTERWAVE_REDIRECT_URL || process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL
-    if (!redirectUrl || !/^https?:\/\//i.test(redirectUrl)) {
-      return res.status(503).json({ message: 'Payment return URL is not configured' })
-    }
-
-    const txRef = `ecosa-${crypto.randomUUID()}`
-    const paymentDoc = new Payment({
-      memberName: name,
-      email,
-      purpose: String(payment.purpose || 'Membership Fee'),
-      amount,
-      currency: 'UGX',
-      method,
-      phone,
-      txRef,
-      status: 'pending'
-    })
-    const paymentData = paymentDoc.toObject()
-    if (isDbConnected()) await paymentDoc.save()
-    else upsertPayment(paymentData)
-
-    const checkout = await callFlutterwave('/payments', {
-      method: 'POST',
-      body: JSON.stringify({
-        tx_ref: txRef,
-        amount,
-        currency: 'UGX',
-        redirect_url: redirectUrl,
-        payment_options: method === 'mobile' ? 'mobilemoneyuganda' : 'card',
-        customer: { email, name, phonenumber: phone || undefined },
-        customizations: { title: 'ECOSA Alumni', description: paymentData.purpose },
-        meta: { payment_id: String(paymentDoc._id) }
-      })
-    })
-
-    if (typeof checkout?.link !== 'string' || !checkout.link.startsWith('https://checkout.flutterwave.com/')) {
-      return res.status(502).json({ message: 'Flutterwave did not return a valid checkout link' })
-    }
-    res.json({ ok: true, paymentId: paymentDoc._id, checkoutUrl: checkout.link })
-  } catch (err) {
-    console.error('Flutterwave checkout initialization failed:', err.message)
-    res.status(err.status || 500).json({
-      message: err.status === 502 ? 'Could not start payment checkout. Please try again.' : 'Failed to start payment checkout'
-    })
-  }
+  res.status(503).json({
+    message: 'Quick payment checkout is not yet activated. Please pay manually to Centenary Bank.',
+  })
 })
 
 router.get('/verify', async (req, res) => {

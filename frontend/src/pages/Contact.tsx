@@ -22,7 +22,7 @@ export default function Contact() {
 
         <article className="card feature-card">
           <span className="feature-kicker">Email</span>
-          <h3>info@ecosa.org</h3>
+          <h3><a href="mailto:ecosaadmin@gmail.com">ecosaadmin@gmail.com</a></h3>
           <p>Use email for general communication, support, and official correspondence.</p>
         </article>
 

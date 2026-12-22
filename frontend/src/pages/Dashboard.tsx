@@ -15,6 +15,7 @@ import {
   deletePost,
   deleteProject,
   deleteResource,
+  downloadMembersReport,
   getAllMembers,
   getMemberProfilePhotoPreview,
   getChapters,
@@ -145,6 +146,7 @@ export default function Dashboard() {
   const [resourceFile, setResourceFile] = useState<File | null>(null)
   const [savingResource, setSavingResource] = useState(false)
   const [savingMember, setSavingMember] = useState(false)
+  const [downloadingReport, setDownloadingReport] = useState('')
   const [savingChapter, setSavingChapter] = useState(false)
   const [savingLeader, setSavingLeader] = useState(false)
   const [savingProject, setSavingProject] = useState(false)
@@ -209,6 +211,17 @@ export default function Dashboard() {
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load dashboard data.')
       throw error
+    }
+  }
+
+  async function handleDownloadMembersReport(format: 'pdf' | 'xls' | 'doc') {
+    setDownloadingReport(format)
+    try {
+      await downloadMembersReport(format)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to download the member report.')
+    } finally {
+      setDownloadingReport('')
     }
   }
 
@@ -957,6 +970,18 @@ export default function Dashboard() {
 
           {activePanel === 'members' && (
             <div>
+              <div className="dashboard-toolbar" style={{ marginBottom: 12 }}>
+                <strong>Download full membership database:</strong>
+                <button type="button" className="field-btn" disabled={Boolean(downloadingReport)} onClick={() => handleDownloadMembersReport('pdf')}>
+                  {downloadingReport === 'pdf' ? 'Preparing PDF...' : 'PDF'}
+                </button>
+                <button type="button" className="field-btn" disabled={Boolean(downloadingReport)} onClick={() => handleDownloadMembersReport('xls')}>
+                  {downloadingReport === 'xls' ? 'Preparing Excel...' : 'Excel (.xls)'}
+                </button>
+                <button type="button" className="field-btn" disabled={Boolean(downloadingReport)} onClick={() => handleDownloadMembersReport('doc')}>
+                  {downloadingReport === 'doc' ? 'Preparing Word...' : 'Word (.doc)'}
+                </button>
+              </div>
               <div className="dashboard-toolbar" style={{ marginBottom: 12 }}>
                 <button type="button" className={`field-btn${memberFilter === 'all' && !showMemberForm ? ' active' : ''}`} onClick={() => { setMemberFilter('all'); setShowMemberForm(false); setEditingMemberId(''); setViewingMemberId('') }}>All</button>
                 <button type="button" className={`field-btn${memberFilter === 'pending' && !showMemberForm ? ' active' : ''}`} onClick={() => { setMemberFilter('pending'); setShowMemberForm(false); setEditingMemberId(''); setViewingMemberId('') }}>Pending</button>

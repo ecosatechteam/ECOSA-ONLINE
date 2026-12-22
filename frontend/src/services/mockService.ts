@@ -467,6 +467,29 @@ export async function getAllMembers() {
     return sortMembersByMembershipNumber(read('ecosa_members').map((member: any) => resolveMemberPhotoUrl(member, true)))
   }
 }
+
+export async function downloadMembersReport(format: 'pdf' | 'xls' | 'doc') {
+  const headers = new Headers()
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const response = await fetch(`${getApiBase()}/members/report?format=${format}`, { headers })
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    throw new Error(result?.message || 'Unable to download the member report.')
+  }
+
+  const report = await response.blob()
+  const url = URL.createObjectURL(report)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `ecosa-membership-report-${new Date().toISOString().slice(0, 10)}.${format}`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export async function saveMember(m: Member) {
   try {
     const result = await api('/members', {
@@ -775,35 +798,6 @@ export async function registerMember(m: any) {
     write('ecosa_members', list)
     return localMember
   }
-}
-
-// Payments
-export async function createPaymentCheckout(payment: {
-  memberName: string
-  email: string
-  phone: string
-  purpose: string
-  amount: number
-  method: 'mobile' | 'card'
-}) {
-  return api('/payments/checkout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      member: {
-        name: payment.memberName,
-        email: payment.email,
-        phone: payment.phone,
-      },
-      payment: {
-        purpose: payment.purpose,
-        amount: payment.amount,
-        currency: 'UGX',
-        method: payment.method,
-        phone: payment.phone,
-      },
-    }),
-  })
 }
 
 export async function verifyPayment(transactionId: string, txRef: string) {
