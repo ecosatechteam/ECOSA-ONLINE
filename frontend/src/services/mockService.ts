@@ -106,7 +106,7 @@ function getApiBase() {
   const configuredBase = import.meta.env.VITE_API_BASE?.trim()
   if (configuredBase) return configuredBase.replace(/\/+$/, '')
   if (import.meta.env.PROD) {
-    throw Object.assign(new Error('Production API is not configured. Set VITE_API_BASE to the deployed backend URL.'), { status: 503 })
+    return `${window.location.origin}/api`
   }
   return 'http://localhost:4000/api'
 }
@@ -138,6 +138,19 @@ function canUseLocalFallback(error: unknown) {
 
 function useLocalFallbackOrThrow(error: unknown) {
   if (!canUseLocalFallback(error)) throw error
+}
+
+export function isStaticAlumniUpdatesMode() {
+  return import.meta.env.VITE_ALUMNI_UPDATES_SOURCE === 'static'
+}
+
+async function getStaticAlumniUpdates() {
+  const response = await fetch(`${import.meta.env.BASE_URL}alumni-updates.json`, { cache: 'no-store' })
+  if (!response.ok) throw new Error('Unable to load the published alumni updates file.')
+
+  const posts = await response.json()
+  if (!Array.isArray(posts)) throw new Error('The published alumni updates file has an invalid format.')
+  return posts
 }
 
 export function getAdminToken() {
@@ -956,16 +969,24 @@ export async function updateHeroSlide(slideId: string, active: boolean) {
 
 // Posts
 export async function getPosts() {
+  if (isStaticAlumniUpdatesMode()) return getStaticAlumniUpdates()
+
   try {
     const result = await api('/posts')
     if (Array.isArray(result)) return result
+    if (import.meta.env.PROD) return getStaticAlumniUpdates()
     return readPosts()
   } catch (error) {
+    if (import.meta.env.PROD) return getStaticAlumniUpdates()
     if (typeof error === 'object' && error !== null && 'status' in error) throw error
     return readPosts()
   }
 }
 export async function addPost(post: any) {
+  if (isStaticAlumniUpdatesMode()) {
+    throw new Error('Alumni updates are managed in the published updates file in static mode.')
+  }
+
   try {
     return await api('/posts', {
       method: 'POST',
@@ -982,6 +1003,10 @@ export async function addPost(post: any) {
 }
 
 export async function deletePost(postId: string) {
+  if (isStaticAlumniUpdatesMode()) {
+    throw new Error('Alumni updates are managed in the published updates file in static mode.')
+  }
+
   try {
     return await api(`/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' })
   } catch (error) {

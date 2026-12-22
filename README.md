@@ -60,9 +60,12 @@ This repository contains two major parts:
 ### Backend integration
 
 - The frontend service wrapper calls `VITE_API_BASE`; local development defaults to `http://localhost:4000/api`.
-- Production builds use `frontend/.env.production` to target the Render API. Set `VITE_API_BASE` in the hosting environment to override that default for custom deployments. Production API failures are surfaced rather than reported as successful local-only writes.
+- Production builds use the website's same-origin `/api` by default, so no separate API URL is required when the host serves the backend there. Set `VITE_API_BASE` only when the API is hosted at another URL.
+- Public alumni updates use the posts API when available and fall back to `frontend/public/alumni-updates.json` if it is unavailable. Add post objects to this JSON file and redeploy the frontend to publish static updates. Static updates are read-only; publishing from the dashboard requires a persistent server API.
 - The frontend may use browser `localStorage` for demo data during development only. Production data and payment confirmation require the API and MongoDB.
-- Members, payments, posts, chapters, leaders, projects, resources, and hero photos are persisted in MongoDB in production. The API seeds the initial admin-managed content once; development can still use in-memory fallback data when MongoDB is unavailable.
+- Members, payments, chapters, leaders, projects, resources, and hero photos are persisted in MongoDB in production. The API seeds the initial admin-managed content once; development can still use in-memory fallback data when MongoDB is unavailable.
+
+An alumni update entry can use fields such as `id`, `type` (`announcement`, `event`, or `job`), `author`, `title`, `content`, `createdAt`, and optional `media`, `company`, `applyUrl`, or `registerUrl`.
 
 ### SPA behavior
 
@@ -127,7 +130,7 @@ This project is configured for static deployment with Vercel using `vercel.json`
 - Build command: `npm run build`
 - Output directory: `frontend/dist`
 - SPA fallback: handled by Vercel routes
-- Default API URL: `https://ecosa-api.onrender.com/api`, configured in `frontend/.env.production`. Set `VITE_API_BASE` in Vercel to override it for a different backend, then redeploy.
+- Default API URL: same-origin `/api`. Set `VITE_API_BASE` in Vercel only when the API is hosted on another origin, then redeploy.
 
 ### Netlify
 

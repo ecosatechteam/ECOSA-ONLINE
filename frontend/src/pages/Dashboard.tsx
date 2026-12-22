@@ -23,6 +23,7 @@ import {
   getPayments,
   getHeroSlides,
   getPosts,
+  isStaticAlumniUpdatesMode,
   getProjects,
   getResources,
   saveMember,
@@ -1790,7 +1791,20 @@ export default function Dashboard() {
 
           {activePanel === 'updates' && (
             <>
-              <form className="dashboard-form" onSubmit={publishUpdate}>
+              {import.meta.env.PROD && !isStaticAlumniUpdatesMode() && (
+                <div className="card dashboard-empty">
+                  Updates load from the website API when available. The public feed falls back to
+                  <code> frontend/public/alumni-updates.json</code>; dashboard publishing requires a live API.
+                </div>
+              )}
+              {isStaticAlumniUpdatesMode() && (
+                <div className="card dashboard-empty">
+                  Alumni updates are published from <code>frontend/public/alumni-updates.json</code>.
+                  Edit that file and redeploy the website to publish changes.
+                </div>
+              )}
+              {!isStaticAlumniUpdatesMode() && (
+                <form className="dashboard-form" onSubmit={publishUpdate}>
                 <div className="dashboard-inline-row">
                   <div>
                     <label>Update type</label>
@@ -1846,7 +1860,8 @@ export default function Dashboard() {
                 <div className="dashboard-actions">
                   <button className="btn" type="submit">Publish update</button>
                 </div>
-              </form>
+                </form>
+              )}
 
               <div className="dashboard-list" style={{ marginTop: 16 }}>
                 {posts.length === 0 ? (
@@ -1858,8 +1873,10 @@ export default function Dashboard() {
                       <div className="dashboard-list-meta">{(post.type || 'announcement').toUpperCase()} • Published {formatDate(post.createdAt)}</div>
                     </div>
                     <div className="dashboard-actions">
-                      <div className="dashboard-chip">LIVE</div>
-                      <button className="btn secondary" type="button" onClick={() => handleDeleteUpdate(post.id)}>Delete</button>
+                      <div className="dashboard-chip">{isStaticAlumniUpdatesMode() ? 'PUBLISHED' : 'LIVE'}</div>
+                      {!isStaticAlumniUpdatesMode() && (
+                        <button className="btn secondary" type="button" onClick={() => handleDeleteUpdate(post.id)}>Delete</button>
+                      )}
                     </div>
                   </div>
                 ))}
