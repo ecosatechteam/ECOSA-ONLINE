@@ -257,7 +257,7 @@ export default function Register() {
             <textarea
               id="registration-social-links"
               rows={3}
-              placeholder="Paste up to 10 social media profile links, one per line"
+              placeholder="Paste up to 10 social media or WhatsApp channel links, one per line"
               value={socialMediaLinks}
               onChange={(e) => setSocialMediaLinks(e.target.value)}
             />

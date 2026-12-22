@@ -1102,7 +1102,7 @@ export default function Dashboard() {
                       </div>
                       <div>
                         <label htmlFor="dashboard-member-social-links">Social media links</label>
-                        <textarea id="dashboard-member-social-links" rows={3} placeholder="Paste up to 10 social media profile links, one per line" value={memberForm.socialMediaLinks} onChange={(event) => setMemberForm({ ...memberForm, socialMediaLinks: event.target.value })} />
+                        <textarea id="dashboard-member-social-links" rows={3} placeholder="Paste up to 10 social media or WhatsApp channel links, one per line" value={memberForm.socialMediaLinks} onChange={(event) => setMemberForm({ ...memberForm, socialMediaLinks: event.target.value })} />
                       </div>
                       <div>
                         <label htmlFor="dashboard-member-business-whatsapp">Business WhatsApp contact</label>
@@ -1215,7 +1215,7 @@ export default function Dashboard() {
                         </div>
                         <div>
                           <label htmlFor="edit-member-social-links">Social media links</label>
-                          <textarea id="edit-member-social-links" rows={3} placeholder="Paste up to 10 social media profile links, one per line" value={memberEditForm.socialMediaLinks} onChange={(event) => setMemberEditForm({ ...memberEditForm, socialMediaLinks: event.target.value })} />
+                          <textarea id="edit-member-social-links" rows={3} placeholder="Paste up to 10 social media or WhatsApp channel links, one per line" value={memberEditForm.socialMediaLinks} onChange={(event) => setMemberEditForm({ ...memberEditForm, socialMediaLinks: event.target.value })} />
                         </div>
                         <div>
                           <label htmlFor="edit-member-business-whatsapp">Business WhatsApp contact</label>
@@ -1362,10 +1362,10 @@ export default function Dashboard() {
                               })()}
                               <dl className="dashboard-member-details-grid">
                                 {[
-                                  ...getSharedMemberDetails(member),
-                                  { label: 'Status', value: member.paymentStatus || 'Not provided' },
-                                  { label: 'Registered', value: formatDate(member.registeredAt || member.createdAt) },
-                                  { label: 'Confirmed', value: formatDate(member.confirmedAt) },
+                                  ...getSharedMemberDetails(member, true),
+                                  { label: 'Status', value: member.paymentStatus || 'Not provided', href: undefined },
+                                  { label: 'Registered', value: formatDate(member.registeredAt || member.createdAt), href: undefined },
+                                  { label: 'Confirmed', value: formatDate(member.confirmedAt), href: undefined },
                                 ].map(({ label, value, href }) => (
                                   <div key={label}>
                                     <dt>{label}</dt>

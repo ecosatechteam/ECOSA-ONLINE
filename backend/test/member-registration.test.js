@@ -70,7 +70,11 @@ test('registrations receive consecutive membership numbers and stay private unti
       hasBusiness: true,
       businessName: 'Test Trading',
       businessWebsite: 'test-trading.example',
-      socialMediaLinks: ['instagram.com/test-trading', 'https://facebook.com/test-trading'],
+      socialMediaLinks: [
+        'instagram.com/test-trading',
+        'https://facebook.com/test-trading',
+        'https://whatsapp.com/channel/0029VaExampleChannel',
+      ],
       businessWhatsApp: '+256700000021',
       yearsAtECI: '2008-2012',
       yearOfCompletion: '2009',
@@ -90,6 +94,7 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.deepEqual(member.socialMediaLinks, [
     'https://instagram.com/test-trading',
     'https://facebook.com/test-trading',
+    'https://whatsapp.com/channel/0029VaExampleChannel',
   ])
   assert.equal(member.businessWhatsApp, '+256700000021')
   assert.equal(member.isAdmin, undefined)

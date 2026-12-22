@@ -4,6 +4,23 @@ export type MemberDetail = {
   href?: string
 }
 
+export type SocialMediaLink = {
+  url: string
+  platform: 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'tiktok' | 'whatsapp' | 'telegram' | 'other'
+  label: string
+}
+
+const socialPlatforms: Array<{ platform: SocialMediaLink['platform']; label: string; domains: string[] }> = [
+  { platform: 'facebook', label: 'Facebook', domains: ['facebook.com', 'fb.com', 'fb.watch'] },
+  { platform: 'instagram', label: 'Instagram', domains: ['instagram.com'] },
+  { platform: 'linkedin', label: 'LinkedIn', domains: ['linkedin.com'] },
+  { platform: 'x', label: 'X', domains: ['x.com', 'twitter.com'] },
+  { platform: 'youtube', label: 'YouTube', domains: ['youtube.com', 'youtu.be'] },
+  { platform: 'tiktok', label: 'TikTok', domains: ['tiktok.com'] },
+  { platform: 'whatsapp', label: 'WhatsApp', domains: ['whatsapp.com', 'wa.me'] },
+  { platform: 'telegram', label: 'Telegram', domains: ['telegram.org', 't.me'] },
+]
+
 function getYearOfCompletion(yearsAtECI = '') {
   const match = String(yearsAtECI).trim().match(/^(\d{4})(?:-(\d{4}))?$/)
   return match?.[2] || match?.[1] || ''
@@ -27,7 +44,31 @@ function getWhatsAppUrl(value: unknown) {
   return match ? `https://wa.me/${match[1]}` : ''
 }
 
-export function getSharedMemberDetails(member: any): MemberDetail[] {
+export function getSocialMediaLinks(member: any): SocialMediaLink[] {
+  const rawLinks = Array.isArray(member.socialMediaLinks)
+    ? member.socialMediaLinks
+    : String(member.socialMediaLinks || '').split(/\r?\n/)
+  const links: SocialMediaLink[] = []
+
+  rawLinks.forEach((value: unknown) => {
+    const url = getExternalUrl(value)
+    if (!url) return
+
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+    const matchedPlatform = socialPlatforms.find(({ domains }) =>
+      domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)),
+    )
+    links.push({
+      url,
+      platform: matchedPlatform?.platform || 'other',
+      label: matchedPlatform?.label || 'Social media',
+    })
+  })
+
+  return links
+}
+
+export function getSharedMemberDetails(member: any, includeSocialMediaLinks = false): MemberDetail[] {
   const details: MemberDetail[] = [
     { label: 'Name', value: member.name || 'Not provided' },
     { label: 'Email', value: member.email || 'Not provided' },
@@ -47,13 +88,15 @@ export function getSharedMemberDetails(member: any): MemberDetail[] {
   const businessWebsite = getExternalUrl(member.businessWebsite)
   if (businessWebsite) details.push({ label: 'Business Website', value: businessWebsite, href: businessWebsite })
 
-  const socialMediaLinks = Array.isArray(member.socialMediaLinks)
-    ? member.socialMediaLinks
-    : String(member.socialMediaLinks || '').split(/\r?\n/)
-  socialMediaLinks.forEach((link: string, index: number) => {
-    const socialLink = getExternalUrl(link)
-    if (socialLink) details.push({ label: `Social Media Link ${index + 1}`, value: socialLink, href: socialLink })
-  })
+  if (includeSocialMediaLinks) {
+    const rawSocialLinks = Array.isArray(member.socialMediaLinks)
+      ? member.socialMediaLinks
+      : String(member.socialMediaLinks || '').split(/\r?\n/)
+    rawSocialLinks.forEach((link: string, index: number) => {
+      const socialLink = getExternalUrl(link)
+      if (socialLink) details.push({ label: `Social Media Link ${index + 1}`, value: socialLink, href: socialLink })
+    })
+  }
 
   const businessWhatsAppUrl = getWhatsAppUrl(member.businessWhatsApp)
   if (businessWhatsAppUrl) {

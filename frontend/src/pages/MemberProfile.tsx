@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getMembers } from '../services/mockService'
-import { getSharedMemberDetails } from '../utils/memberDetails'
+import SocialMediaHandles from '../components/SocialMediaHandles'
+import { getSharedMemberDetails, getSocialMediaLinks } from '../utils/memberDetails'
 
 export default function MemberProfile(){
   const { id } = useParams()
@@ -34,6 +35,7 @@ export default function MemberProfile(){
   if(!member) return <div className="card">Alumnus not found</div>
 
   const details = getSharedMemberDetails(member)
+  const socialMediaLinks = getSocialMediaLinks(member)
 
   return (
     <div className="page-stack">
@@ -91,6 +93,7 @@ export default function MemberProfile(){
           </article>
         ))}
       </div>
+      <SocialMediaHandles links={socialMediaLinks} />
     </div>
   )
 }
