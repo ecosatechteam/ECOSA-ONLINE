@@ -15,7 +15,7 @@ export default function Payments(){
     const txRef = searchParams.get('tx_ref')
     if (!status) return
     if (status !== 'successful' || !transactionId || !txRef) {
-      setPaymentMessage('Payment was not completed. You can try again below.')
+      setPaymentMessage('Payment was not completed. Please use the manual payment instructions below.')
       return
     }
 
