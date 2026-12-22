@@ -33,6 +33,32 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.equal((await initialPublicResponse.json()).length, 20)
   assert.equal(listMembers().length, 20)
 
+  const invalidBusinessLinkResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Invalid Link Member',
+      email: 'invalid-link@example.com',
+      chapter: 'Kampala',
+      hasBusiness: true,
+      businessWebsite: 'javascript:alert(1)',
+    }),
+  })
+  assert.equal(invalidBusinessLinkResponse.status, 400)
+
+  const invalidBusinessWhatsAppResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Invalid WhatsApp Member',
+      email: 'invalid-whatsapp@example.com',
+      chapter: 'Kampala',
+      hasBusiness: true,
+      businessWhatsApp: '0770000000',
+    }),
+  })
+  assert.equal(invalidBusinessWhatsAppResponse.status, 400)
+
   const response = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -41,6 +67,11 @@ test('registrations receive consecutive membership numbers and stay private unti
       name: 'Test Member',
       email: 'registration-test@example.com',
       chapter: 'Kampala',
+      hasBusiness: true,
+      businessName: 'Test Trading',
+      businessWebsite: 'test-trading.example',
+      socialMediaLinks: ['instagram.com/test-trading', 'https://facebook.com/test-trading'],
+      businessWhatsApp: '+256700000021',
       yearsAtECI: '2008-2012',
       yearOfCompletion: '2009',
       paymentStatus: 'paid',
@@ -55,6 +86,12 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.equal(member.paymentStatus, 'pending')
   assert.equal(member.membershipNumber, 'EC-021')
   assert.equal(member.yearOfCompletion, '2012')
+  assert.equal(member.businessWebsite, 'https://test-trading.example/')
+  assert.deepEqual(member.socialMediaLinks, [
+    'https://instagram.com/test-trading',
+    'https://facebook.com/test-trading',
+  ])
+  assert.equal(member.businessWhatsApp, '+256700000021')
   assert.equal(member.isAdmin, undefined)
   assert.equal(member.profilePhotoStatus, undefined)
   assert.equal(member.id, 'registration-test-1')

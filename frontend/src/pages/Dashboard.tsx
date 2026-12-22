@@ -69,6 +69,9 @@ type MemberFormValues = {
   hasBusiness: boolean
   businessName: string
   businessDescription: string
+  businessWebsite: string
+  socialMediaLinks: string
+  businessWhatsApp: string
   profilePhotoDataUrl: string
   removeProfilePhoto: boolean
 }
@@ -86,6 +89,9 @@ function createEmptyMemberForm(): MemberFormValues {
     hasBusiness: false,
     businessName: '',
     businessDescription: '',
+    businessWebsite: '',
+    socialMediaLinks: '',
+    businessWhatsApp: '',
     profilePhotoDataUrl: '',
     removeProfilePhoto: false,
   }
@@ -419,6 +425,10 @@ export default function Dashboard() {
       alert('Add the member name, email, and chapter')
       return
     }
+    if (memberForm.hasBusiness && memberForm.businessWhatsApp && !isValidPhoneNumber(memberForm.businessWhatsApp)) {
+      alert('Choose a country code and enter a valid business WhatsApp number')
+      return
+    }
 
     setSavingMember(true)
     try {
@@ -438,6 +448,11 @@ export default function Dashboard() {
         hasBusiness: memberForm.hasBusiness,
         businessName: memberForm.hasBusiness ? memberForm.businessName : undefined,
         businessDescription: memberForm.hasBusiness ? memberForm.businessDescription : undefined,
+        businessWebsite: memberForm.hasBusiness ? memberForm.businessWebsite : '',
+        socialMediaLinks: memberForm.hasBusiness
+          ? memberForm.socialMediaLinks.split(/\r?\n/).map((link) => link.trim()).filter(Boolean)
+          : [],
+        businessWhatsApp: memberForm.hasBusiness ? memberForm.businessWhatsApp : '',
         paymentStatus: 'pending',
         registeredAt: new Date().toISOString(),
       } as any)
@@ -466,6 +481,11 @@ export default function Dashboard() {
       hasBusiness: Boolean(member.hasBusiness || member.businessName || member.business),
       businessName: member.businessName || '',
       businessDescription: member.businessDescription || '',
+      businessWebsite: member.businessWebsite || '',
+      socialMediaLinks: Array.isArray(member.socialMediaLinks)
+        ? member.socialMediaLinks.join('\n')
+        : String(member.socialMediaLinks || ''),
+      businessWhatsApp: member.businessWhatsApp || '',
       profilePhotoDataUrl: '',
       removeProfilePhoto: false,
     })
@@ -481,6 +501,10 @@ export default function Dashboard() {
     }
     if (memberEditForm.phone && !isValidPhoneNumber(memberEditForm.phone)) {
       alert('Choose a country code and enter a valid phone number')
+      return
+    }
+    if (memberEditForm.hasBusiness && memberEditForm.businessWhatsApp && !isValidPhoneNumber(memberEditForm.businessWhatsApp)) {
+      alert('Choose a country code and enter a valid business WhatsApp number')
       return
     }
 
@@ -505,6 +529,11 @@ export default function Dashboard() {
           hasBusiness: memberEditForm.hasBusiness,
           businessName: memberEditForm.hasBusiness ? memberEditForm.businessName : '',
           businessDescription: memberEditForm.hasBusiness ? memberEditForm.businessDescription : '',
+          businessWebsite: memberEditForm.hasBusiness ? memberEditForm.businessWebsite : '',
+          socialMediaLinks: memberEditForm.hasBusiness
+            ? memberEditForm.socialMediaLinks.split(/\r?\n/).map((link) => link.trim()).filter(Boolean)
+            : [],
+          businessWhatsApp: memberEditForm.hasBusiness ? memberEditForm.businessWhatsApp : '',
         },
       })
       setEditingMemberId('')
@@ -1067,6 +1096,18 @@ export default function Dashboard() {
                         <label htmlFor="dashboard-member-business-description">What does your business do?</label>
                         <input id="dashboard-member-business-description" value={memberForm.businessDescription} onChange={(event) => setMemberForm({ ...memberForm, businessDescription: event.target.value })} />
                       </div>
+                      <div>
+                        <label htmlFor="dashboard-member-business-website">Business website</label>
+                        <input id="dashboard-member-business-website" type="text" placeholder="Paste your website link" value={memberForm.businessWebsite} onChange={(event) => setMemberForm({ ...memberForm, businessWebsite: event.target.value })} />
+                      </div>
+                      <div>
+                        <label htmlFor="dashboard-member-social-links">Social media links</label>
+                        <textarea id="dashboard-member-social-links" rows={3} placeholder="Paste up to 10 social media profile links, one per line" value={memberForm.socialMediaLinks} onChange={(event) => setMemberForm({ ...memberForm, socialMediaLinks: event.target.value })} />
+                      </div>
+                      <div>
+                        <label htmlFor="dashboard-member-business-whatsapp">Business WhatsApp contact</label>
+                        <PhoneNumberInput id="dashboard-member-business-whatsapp" value={memberForm.businessWhatsApp} onChange={(businessWhatsApp) => setMemberForm({ ...memberForm, businessWhatsApp })} />
+                      </div>
                     </div>
                   )}
                   <div className="actions">
@@ -1167,6 +1208,18 @@ export default function Dashboard() {
                         <div>
                           <label htmlFor="edit-member-business-description">What does your business do?</label>
                           <input id="edit-member-business-description" value={memberEditForm.businessDescription} onChange={(event) => setMemberEditForm({ ...memberEditForm, businessDescription: event.target.value })} />
+                        </div>
+                        <div>
+                          <label htmlFor="edit-member-business-website">Business website</label>
+                          <input id="edit-member-business-website" type="text" placeholder="Paste your website link" value={memberEditForm.businessWebsite} onChange={(event) => setMemberEditForm({ ...memberEditForm, businessWebsite: event.target.value })} />
+                        </div>
+                        <div>
+                          <label htmlFor="edit-member-social-links">Social media links</label>
+                          <textarea id="edit-member-social-links" rows={3} placeholder="Paste up to 10 social media profile links, one per line" value={memberEditForm.socialMediaLinks} onChange={(event) => setMemberEditForm({ ...memberEditForm, socialMediaLinks: event.target.value })} />
+                        </div>
+                        <div>
+                          <label htmlFor="edit-member-business-whatsapp">Business WhatsApp contact</label>
+                          <PhoneNumberInput id="edit-member-business-whatsapp" value={memberEditForm.businessWhatsApp} onChange={(businessWhatsApp) => setMemberEditForm({ ...memberEditForm, businessWhatsApp })} />
                         </div>
                       </div>
                     )}
@@ -1313,10 +1366,14 @@ export default function Dashboard() {
                                   { label: 'Status', value: member.paymentStatus || 'Not provided' },
                                   { label: 'Registered', value: formatDate(member.registeredAt || member.createdAt) },
                                   { label: 'Confirmed', value: formatDate(member.confirmedAt) },
-                                ].map(({ label, value }) => (
+                                ].map(({ label, value, href }) => (
                                   <div key={label}>
                                     <dt>{label}</dt>
-                                    <dd>{value}</dd>
+                                    <dd>
+                                      {href
+                                        ? <a href={href} target="_blank" rel="noopener noreferrer">{value}</a>
+                                        : value}
+                                    </dd>
                                   </div>
                                 ))}
                               </dl>

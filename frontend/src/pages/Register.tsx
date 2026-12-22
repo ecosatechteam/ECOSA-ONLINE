@@ -36,6 +36,9 @@ export default function Register() {
   const [hasBusiness, setHasBusiness] = useState(false)
   const [businessName, setBusinessName] = useState('')
   const [businessDescription, setBusinessDescription] = useState('')
+  const [businessWebsite, setBusinessWebsite] = useState('')
+  const [socialMediaLinks, setSocialMediaLinks] = useState('')
+  const [businessWhatsApp, setBusinessWhatsApp] = useState('')
   const [chapter, setChapter] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -61,6 +64,9 @@ export default function Register() {
     if (phone && !isValidPhoneNumber(phone)) {
       return alert('Choose a country code and enter a valid phone number.')
     }
+    if (hasBusiness && businessWhatsApp && !isValidPhoneNumber(businessWhatsApp)) {
+      return alert('Choose a country code and enter a valid business WhatsApp number.')
+    }
 
     const yearsAtECI =
       yearFrom && yearTo
@@ -84,6 +90,11 @@ export default function Register() {
         businessDescription: hasBusiness
           ? businessDescription
           : undefined,
+        businessWebsite: hasBusiness ? businessWebsite : '',
+        socialMediaLinks: hasBusiness
+          ? socialMediaLinks.split(/\r?\n/).map((link) => link.trim()).filter(Boolean)
+          : [],
+        businessWhatsApp: hasBusiness ? businessWhatsApp : '',
       })
       navigate('/payments?purpose=Membership+Fee')
     } catch (error) {
@@ -231,6 +242,31 @@ export default function Register() {
               placeholder="e.g. Retail and wholesale of electronics"
               value={businessDescription}
               onChange={(e) => setBusinessDescription(e.target.value)}
+            />
+
+            <label htmlFor="registration-business-website">Business website</label>
+            <input
+              id="registration-business-website"
+              type="text"
+              placeholder="Paste your website link"
+              value={businessWebsite}
+              onChange={(e) => setBusinessWebsite(e.target.value)}
+            />
+
+            <label htmlFor="registration-social-links">Social media links</label>
+            <textarea
+              id="registration-social-links"
+              rows={3}
+              placeholder="Paste up to 10 social media profile links, one per line"
+              value={socialMediaLinks}
+              onChange={(e) => setSocialMediaLinks(e.target.value)}
+            />
+
+            <label htmlFor="registration-business-whatsapp">Business WhatsApp contact</label>
+            <PhoneNumberInput
+              id="registration-business-whatsapp"
+              value={businessWhatsApp}
+              onChange={setBusinessWhatsApp}
             />
           </div>
         )}

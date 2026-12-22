@@ -22,6 +22,9 @@ test('member reports require admin access and download all supported formats', a
     hasBusiness: true,
     businessName: 'Sample Business',
     businessDescription: 'Manual & online <support>',
+    businessWebsite: 'https://example.com/',
+    socialMediaLinks: ['https://instagram.com/example'],
+    businessWhatsApp: '+256700000991',
     paymentStatus: 'pending',
     createdAt: new Date('2024-01-02T00:00:00.000Z'),
   })
@@ -47,6 +50,9 @@ test('member reports require admin access and download all supported formats', a
   const spreadsheet = await spreadsheetResponse.text()
   assert.match(spreadsheet, /A&amp;B &lt;Member&gt;/)
   assert.match(spreadsheet, /Manual &amp; online &lt;support&gt;/)
+  assert.match(spreadsheet, /https:\/\/example\.com\//)
+  assert.match(spreadsheet, /https:\/\/instagram\.com\/example/)
+  assert.match(spreadsheet, /\+256700000991/)
   assert.match(spreadsheet, /Agaba Francis/)
   assert.match(spreadsheet, /<Data ss:Type="String">2012<\/Data>/)
 

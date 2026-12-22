@@ -11,6 +11,9 @@ export type Member = {
   hasBusiness?: boolean
   businessName?: string
   businessDescription?: string
+  businessWebsite?: string
+  socialMediaLinks?: string[]
+  businessWhatsApp?: string
   location?: string
   yearsAtECI?: string
   yearOfCompletion?: string

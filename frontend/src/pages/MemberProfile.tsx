@@ -80,10 +80,14 @@ export default function MemberProfile(){
       </section>
 
       <div className="feature-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-        {details.map(({ label, value }) => (
+        {details.map(({ label, value, href }) => (
           <article key={label} className="card feature-card">
             <span className="feature-kicker">{label}</span>
-            <h3>{value}</h3>
+            <h3>
+              {href
+                ? <a href={href} target="_blank" rel="noopener noreferrer">{value}</a>
+                : value}
+            </h3>
           </article>
         ))}
       </div>

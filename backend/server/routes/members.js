@@ -90,6 +90,46 @@ function getYearOfCompletion(yearsAtECI) {
   return match?.[2] || match?.[1] || ''
 }
 
+function normalizeExternalLink(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  if (raw.length > 2048) return null
+
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) return null
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+function parseBusinessDetails(source) {
+  if (source.hasBusiness !== true) {
+    return { value: { businessWebsite: '', socialMediaLinks: [], businessWhatsApp: '' } }
+  }
+
+  const businessWebsite = normalizeExternalLink(source.businessWebsite)
+  if (businessWebsite === null) return { error: 'Enter a valid business website URL' }
+
+  const rawSocialLinks = Array.isArray(source.socialMediaLinks)
+    ? source.socialMediaLinks
+    : typeof source.socialMediaLinks === 'string'
+      ? source.socialMediaLinks.split(/\r?\n/)
+      : []
+  const socialLinks = rawSocialLinks.map((link) => normalizeExternalLink(link)).filter((link) => link !== '')
+  if (rawSocialLinks.length > 10 || socialLinks.some((link) => link === null)) {
+    return { error: 'Provide up to 10 valid social media links' }
+  }
+
+  const businessWhatsApp = String(source.businessWhatsApp || '').trim()
+  if (businessWhatsApp && !/^\+[1-9]\d{7,14}$/.test(businessWhatsApp)) {
+    return { error: 'Enter a valid WhatsApp number with its country calling code' }
+  }
+
+  return { value: { businessWebsite, socialMediaLinks: socialLinks, businessWhatsApp } }
+}
+
 function publicMember(member, includeAdminFields = false) {
   const result = member.toObject ? member.toObject() : { ...member }
   if (!result.id && result._id) result.id = String(result._id)
@@ -240,6 +280,9 @@ const memberReportColumns = [
   ['Has Business', (member) => member.hasBusiness ? 'Yes' : 'No'],
   ['Business Name', (member) => member.businessName],
   ['Business Description', (member) => member.businessDescription],
+  ['Business Website', (member) => member.businessWebsite],
+  ['Social Media Links', (member) => Array.isArray(member.socialMediaLinks) ? member.socialMediaLinks.join(' | ') : member.socialMediaLinks],
+  ['Business WhatsApp', (member) => member.businessWhatsApp],
   ['Payment Status', (member) => member.paymentStatus],
   ['Profile Photo Status', (member) => member.profilePhotoStatus],
   ['Registered At', (member) => member.registeredAt || member.createdAt],
@@ -613,6 +656,8 @@ router.post('/register', async (req, res) => {
 
     const { photo, error } = parseProfilePhoto(body.profilePhotoDataUrl)
     if (error) return res.status(400).json({ message: error })
+    const { value: businessDetails, error: businessDetailsError } = parseBusinessDetails(body)
+    if (businessDetailsError) return res.status(400).json({ message: businessDetailsError })
 
     const existing = isDbConnected()
       ? await Member.findOne({ email }).select('+profilePhotoMime')
@@ -632,6 +677,7 @@ router.post('/register', async (req, res) => {
       hasBusiness: body.hasBusiness === true,
       businessName: body.hasBusiness === true ? String(body.businessName || '').trim().slice(0, 160) : '',
       businessDescription: body.hasBusiness === true ? String(body.businessDescription || '').trim().slice(0, 1000) : '',
+      ...businessDetails,
       membershipNumber: await generateMembershipNumber(),
       paymentStatus: 'pending',
     }
@@ -669,6 +715,8 @@ router.post('/', authMiddleware, async (req, res) => {
     const memberId = String(body.id || body._id || body.membershipNumber || '').trim()
     const { photo, error } = parseProfilePhoto(body.profilePhotoDataUrl)
     if (error) return res.status(400).json({ message: error })
+    const { value: businessDetails, error: businessDetailsError } = parseBusinessDetails(body)
+    if (businessDetailsError) return res.status(400).json({ message: businessDetailsError })
 
     let existing = null
     if (isDbConnected()) {
@@ -688,7 +736,7 @@ router.post('/', authMiddleware, async (req, res) => {
       )) || null
     }
     if (existing) {
-      const memberData = { ...body, ...(email ? { email } : {}) }
+      const memberData = { ...body, ...businessDetails, ...(email ? { email } : {}) }
       const yearOfCompletion = getYearOfCompletion(memberData.yearsAtECI)
       if (yearOfCompletion) memberData.yearOfCompletion = yearOfCompletion
       delete memberData.profilePhotoDataUrl
@@ -707,7 +755,7 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(400).json({ message: 'Provide a valid email address for the member' })
     }
 
-    const memberData = { ...body, email }
+    const memberData = { ...body, ...businessDetails, email }
     const yearOfCompletion = getYearOfCompletion(memberData.yearsAtECI)
     if (yearOfCompletion) memberData.yearOfCompletion = yearOfCompletion
     delete memberData.profilePhotoDataUrl
@@ -794,6 +842,8 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     const updates = req.body?.member || {}
     const { photo, error } = parseProfilePhoto(updates.profilePhotoDataUrl)
     if (error) return res.status(400).json({ message: error })
+    const { value: businessDetails, error: businessDetailsError } = parseBusinessDetails(updates)
+    if (businessDetailsError) return res.status(400).json({ message: businessDetailsError })
     const name = String(updates.name || '').trim()
     const email = String(updates.email || '').trim().toLowerCase()
     const chapter = String(updates.chapter || '').trim()
@@ -850,6 +900,7 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       hasBusiness: Boolean(updates.hasBusiness),
       businessName: updates.hasBusiness ? String(updates.businessName || '') : '',
       businessDescription: updates.hasBusiness ? String(updates.businessDescription || '') : '',
+      ...businessDetails,
     }
     const yearOfCompletion = getYearOfCompletion(yearsAtECI)
     if (yearOfCompletion) editableFields.yearOfCompletion = yearOfCompletion
