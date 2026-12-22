@@ -85,7 +85,7 @@ export default function Header() {
           onWheel={closeMenus}
         />
       )}
-      <header ref={headerRef} className="card header-bar" style={{ margin: "12px" }}>
+      <header ref={headerRef} className="card header-bar">
         <div className="container nav">
           <div className="header-top">
             <Link to="/" className="header-brand" onClick={closeMenus}>
