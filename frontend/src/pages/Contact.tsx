@@ -1,4 +1,5 @@
 import React from "react";
+import ECOSA_CONTACTS from '../data/ecosaContacts'
 
 export default function Contact() {
   return (
@@ -8,17 +9,19 @@ export default function Contact() {
           <span className="eyebrow">Contact</span>
           <h1 style={{ margin: '10px 0 8px' }}>Get in touch with ECOSA</h1>
           <p className="muted" style={{ margin: 0, maxWidth: '72ch', lineHeight: 1.8 }}>
-            Reach the association through the official phone number, email address, or postal location below.
+            Reach the association through our office representatives, official email address, or postal location below.
           </p>
         </div>
       </section>
 
       <section className="feature-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-        <article className="card feature-card">
-          <span className="feature-kicker">Phone</span>
-          <h3><a href="tel:+256753414058">+256 753 414 058</a></h3>
-          <p>Call the ECOSA office for alumni and association inquiries.</p>
-        </article>
+        {ECOSA_CONTACTS.map(({ name, role, phone, displayPhone }) => (
+          <article key={phone} className="card feature-card">
+            <span className="feature-kicker">{role}</span>
+            <h3>{name}</h3>
+            <p><a href={`tel:${phone}`}>{displayPhone}</a></p>
+          </article>
+        ))}
 
         <article className="card feature-card">
           <span className="feature-kicker">Email</span>
