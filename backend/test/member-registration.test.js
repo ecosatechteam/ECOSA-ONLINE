@@ -163,4 +163,84 @@ test('registrations receive consecutive membership numbers and stay private unti
     publicMembers.map((item) => item.membershipNumber),
     Array.from({ length: 21 }, (_, index) => `EC-${String(index + 1).padStart(3, '0')}`),
   )
+
+  const unauthenticatedNumberEdit = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-020/membership-number`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ membershipNumber: 'EC-040' }),
+  })
+  assert.equal(unauthenticatedNumberEdit.status, 401)
+
+  const invalidNumberEdit = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-020/membership-number`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ membershipNumber: 'not-an-ec-number' }),
+  })
+  assert.equal(invalidNumberEdit.status, 400)
+
+  const duplicateRosterNumberEdit = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-021/membership-number`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ membershipNumber: 'EC-020' }),
+  })
+  assert.equal(duplicateRosterNumberEdit.status, 409)
+
+  const rosterNumberResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-019/membership-number`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ membershipNumber: 'EC-024' }),
+  })
+  assert.equal(rosterNumberResponse.status, 200, await rosterNumberResponse.clone().text())
+  const updatedRosterMember = await rosterNumberResponse.json()
+  assert.equal(updatedRosterMember.membershipNumber, 'EC-024')
+
+  const updatedMembersResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members?all=true`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const updatedMembers = await updatedMembersResponse.json()
+  assert.equal(updatedMembers.filter((item) => item.id === 'EC-019').length, 1)
+  assert.equal(updatedMembers.find((item) => item.id === 'EC-019').membershipNumber, 'EC-024')
+  assert.equal(updatedMembers.some((item) => item.membershipNumber === 'EC-019'), false)
+
+  const memberNumberResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-021/membership-number`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ membershipNumber: 'EC-050' }),
+  })
+  assert.equal(memberNumberResponse.status, 200)
+  assert.equal((await memberNumberResponse.json()).membershipNumber, 'EC-050')
+
+  const duplicateNumberResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/EC-022/membership-number`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ membershipNumber: 'EC-050' }),
+  })
+  assert.equal(duplicateNumberResponse.status, 409)
+
+  const nextRegistrationResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/members/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Next Member',
+      email: 'next-registration@example.com',
+      chapter: 'Kampala',
+    }),
+  })
+  assert.equal(nextRegistrationResponse.status, 201)
+  assert.equal((await nextRegistrationResponse.json()).membershipNumber, 'EC-051')
 })

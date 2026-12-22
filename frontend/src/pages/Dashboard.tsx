@@ -26,6 +26,7 @@ import {
   getResources,
   saveMember,
   updateMember,
+  updateMemberMembershipNumber,
   updateMemberPhotoApproval,
   saveChapter,
   saveLeader,
@@ -100,6 +101,9 @@ function getYearsAtECI(yearsAtECI = '') {
 export default function Dashboard() {
   const navigate = useNavigate()
   const [members, setMembers] = useState<any[]>([])
+  const [editingMembershipNumberId, setEditingMembershipNumberId] = useState('')
+  const [membershipNumberDraft, setMembershipNumberDraft] = useState('')
+  const [savingMembershipNumber, setSavingMembershipNumber] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [payments, setPayments] = useState<any[]>([])
   const [posts, setPosts] = useState<any[]>([])
@@ -361,6 +365,22 @@ export default function Dashboard() {
       await loadData()
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Unable to update the member status.')
+    }
+  }
+
+  const handleMembershipNumberSubmit = async (event: React.FormEvent, member: any) => {
+    event.preventDefault()
+    setSavingMembershipNumber(true)
+    try {
+      await updateMemberMembershipNumber(memberKey(member), membershipNumberDraft)
+      setEditingMembershipNumberId('')
+      setMembershipNumberDraft('')
+      await loadData()
+      alert('EC membership number updated successfully')
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to update the EC membership number.')
+    } finally {
+      setSavingMembershipNumber(false)
     }
   }
 
@@ -1162,7 +1182,48 @@ export default function Dashboard() {
                             {(member.paymentStatus || 'pending').toUpperCase()}
                           </span>
                         </td>
-                        <td>{member.membershipNumber || 'Pending approval'}</td>
+                        <td>
+                          {editingMembershipNumberId === memberKey(member) ? (
+                            <form
+                              className="dashboard-actions"
+                              onSubmit={(event) => handleMembershipNumberSubmit(event, member)}
+                            >
+                              <input
+                                aria-label={`EC membership number for ${member.name || 'member'}`}
+                                value={membershipNumberDraft}
+                                onChange={(event) => setMembershipNumberDraft(event.target.value)}
+                                placeholder="EC-021"
+                                pattern="EC-[0-9]+"
+                                required
+                              />
+                              <button className="btn" type="submit" disabled={savingMembershipNumber}>
+                                {savingMembershipNumber ? 'Saving...' : 'Save number'}
+                              </button>
+                              <button
+                                className="btn secondary"
+                                type="button"
+                                disabled={savingMembershipNumber}
+                                onClick={() => { setEditingMembershipNumberId(''); setMembershipNumberDraft('') }}
+                              >
+                                Cancel
+                              </button>
+                            </form>
+                          ) : (
+                            <div className="dashboard-actions">
+                              <span>{member.membershipNumber || 'Pending approval'}</span>
+                              <button
+                                className="btn secondary"
+                                type="button"
+                                onClick={() => {
+                                  setEditingMembershipNumberId(memberKey(member))
+                                  setMembershipNumberDraft(member.membershipNumber || '')
+                                }}
+                              >
+                                Edit EC number
+                              </button>
+                            </div>
+                          )}
+                        </td>
                         <td>
                           <div className="dashboard-actions">
                             <button className="btn secondary" type="button" onClick={() => { handleMemberDetailsToggle(member); setEditingMemberId('') }}>

@@ -393,7 +393,7 @@ function resolvePublicMember(member: any) {
 function nextLocalMembershipNumber() {
   const storedSequence = Number(localStorage.getItem(MEMBERSHIP_SEQUENCE_KEY))
   const existingSequence = read('ecosa_members').reduce((max: number, member: any) => {
-    const match = String(member.membershipNumber || '').match(/^EC-(\d{3})$/)
+    const match = String(member.membershipNumber || '').match(/^EC-(\d+)$/i)
     return match ? Math.max(max, Number(match[1])) : max
   }, 20)
   const nextSequence = Math.max(
@@ -546,6 +546,41 @@ export async function updateMember(
     }
     write('ecosa_members', list)
     return existing
+  }
+}
+
+export async function updateMemberMembershipNumber(memberId: string, value: string) {
+  const match = String(value || '').trim().match(/^EC-(\d+)$/i)
+  const sequence = match ? Number(match[1]) : 0
+  if (!Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new Error('Enter a valid EC membership number, such as EC-021')
+  }
+  const membershipNumber = `EC-${String(sequence).padStart(3, '0')}`
+
+  try {
+    const result = await api(`/members/${encodeURIComponent(memberId)}/membership-number`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ membershipNumber }),
+    })
+    return resolveMemberPhotoUrl(result, true)
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error) throw error
+    const members = read('ecosa_members')
+    const member = members.find((item: any) =>
+      [item.id, item._id, item.membershipNumber, item.email].some((value) => String(value || '') === memberId)
+    )
+    if (!member) throw new Error('Member not found in local storage')
+    const duplicate = members.find((item: any) =>
+      item !== member && String(item.membershipNumber || '').toUpperCase() === membershipNumber
+    )
+    if (duplicate) throw new Error('That EC membership number is already assigned')
+
+    member.membershipNumber = membershipNumber
+    const currentSequence = Number(localStorage.getItem(MEMBERSHIP_SEQUENCE_KEY)) || 20
+    localStorage.setItem(MEMBERSHIP_SEQUENCE_KEY, String(Math.max(currentSequence, sequence)))
+    write('ecosa_members', members)
+    return member
   }
 }
 

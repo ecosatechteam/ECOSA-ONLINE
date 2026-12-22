@@ -3,6 +3,7 @@ const mongoose = require('mongoose')
 const state = {
   members: [],
   deletedRosterMembers: [],
+  rosterMembershipOverrides: [],
   payments: [],
   posts: [],
   admins: [],
@@ -79,6 +80,36 @@ function addDeletedRosterMember(membershipNumber) {
 
 function listDeletedRosterMembers() {
   return state.deletedRosterMembers
+}
+
+function getRosterMembershipNumberOverride(rosterMemberId) {
+  return state.rosterMembershipOverrides.find((item) => item.rosterMemberId === rosterMemberId) || null
+}
+
+function getRosterMembershipNumberOverrideByNumber(membershipNumber) {
+  const override = state.rosterMembershipOverrides.find((item) => item.membershipNumber === membershipNumber)
+  return override?.rosterMemberId || null
+}
+
+function listRosterMembershipNumberOverrides() {
+  return state.rosterMembershipOverrides
+}
+
+function setRosterMembershipNumberOverride(rosterMemberId, membershipNumber) {
+  const existing = getRosterMembershipNumberOverride(rosterMemberId)
+  if (existing) {
+    existing.membershipNumber = membershipNumber
+    return existing
+  }
+  const override = { rosterMemberId, membershipNumber }
+  state.rosterMembershipOverrides.push(override)
+  return override
+}
+
+function removeRosterMembershipNumberOverride(rosterMemberId) {
+  state.rosterMembershipOverrides = state.rosterMembershipOverrides.filter(
+    (item) => item.rosterMemberId !== rosterMemberId
+  )
 }
 
 function upsertPayment(payment) {
@@ -225,6 +256,11 @@ module.exports = {
   removeMember,
   addDeletedRosterMember,
   listDeletedRosterMembers,
+  getRosterMembershipNumberOverride,
+  getRosterMembershipNumberOverrideByNumber,
+  listRosterMembershipNumberOverrides,
+  setRosterMembershipNumberOverride,
+  removeRosterMembershipNumberOverride,
   upsertPayment,
   listPayments,
   addPost,

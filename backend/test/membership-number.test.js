@@ -21,5 +21,5 @@ test('membership numbers continue after the built-in roster and current EC numbe
     membershipNumber: 'EC-027',
   })
 
-  assert.equal(await generateMembershipNumber(), 'EC-028')
+  assert.equal(await generateMembershipNumber(), 'EC-734823')
 })

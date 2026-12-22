@@ -2,15 +2,20 @@ const express = require('express')
 const router = express.Router()
 const Member = require('../models/Member')
 const DeletedRosterMember = require('../models/DeletedRosterMember')
+const MembershipNumberOverride = require('../models/MembershipNumberOverride')
 const {
   upsertMember,
   listMembers,
   removeMember,
   addDeletedRosterMember,
   listDeletedRosterMembers,
+  getRosterMembershipNumberOverride,
+  getRosterMembershipNumberOverrideByNumber,
+  setRosterMembershipNumberOverride,
+  removeRosterMembershipNumberOverride,
   isDbConnected,
 } = require('../utils/store')
-const { generateMembershipNumber } = require('../utils/membershipNumbers')
+const { generateMembershipNumber, advanceMembershipSequence } = require('../utils/membershipNumbers')
 const authMiddleware = require('../middleware/auth')
 
 const defaultMembers = [
@@ -90,6 +95,7 @@ function publicMember(member, includeAdminFields = false) {
   delete result.profilePhotoMime
   delete result.profilePhotoDataUrl
   delete result.removeProfilePhoto
+  delete result.officialRosterId
   if (!includeAdminFields) {
     delete result.email
     delete result.isAdmin
@@ -131,10 +137,18 @@ function shouldSyncOfficialRosterMember(member, version = officialRosterVersion)
 
 function getStoredMemberIdentifiers(members) {
   return new Set(members.flatMap((member) =>
-    [member.id, member._id, member.membershipNumber]
+    [member.id, member._id, member.membershipNumber, member.officialRosterId]
       .filter(Boolean)
       .map(String)
   ))
+}
+
+function normalizeMembershipNumber(value) {
+  const match = String(value || '').trim().match(/^EC-(\d+)$/i)
+  if (!match) return null
+  const sequence = Number(match[1])
+  if (!Number.isSafeInteger(sequence) || sequence < 1) return null
+  return `EC-${String(sequence).padStart(3, '0')}`
 }
 
 function syncOfficialRosterMembers() {
@@ -217,23 +231,46 @@ router.get('/', (req, res, next) => {
     seedMembers(deletedRosterMembers)
     await syncOfficialRosterMembers()
     const allMembersRequested = req.query.all === 'true'
-    const query = { paymentStatus: 'paid' }
-    if (allMembersRequested) {
-      delete query.paymentStatus
-    }
-
-    const members = isDbConnected()
-      ? await Member.find(query).select('+profilePhotoMime').sort({ createdAt: -1 })
+    const rosterIds = defaultMembers.map((member) => member.id)
+    const databaseMembers = isDbConnected()
+      ? await Member.find(allMembersRequested ? {} : { paymentStatus: 'paid' })
+        .select('+profilePhotoMime')
+        .sort({ createdAt: -1 })
       : []
-    const storedMembers = members.length
-      ? members.map((member) => (member.toObject ? member.toObject() : member))
+    const storedMembers = isDbConnected()
+      ? databaseMembers.map((member) => (member.toObject ? member.toObject() : member))
       : allMembersRequested
         ? listMembers()
         : listMembers().filter((member) => member.paymentStatus === 'paid')
-    const storedIds = getStoredMemberIdentifiers(storedMembers)
-    const rosterMembers = defaultMembers.filter((member) =>
-      !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id)
-    )
+    const databaseRosterMembers = isDbConnected() && !allMembersRequested
+      ? await Member.find({
+        $or: [
+          { membershipNumber: { $in: rosterIds } },
+          { officialRosterId: { $in: rosterIds } },
+        ],
+      }).select('membershipNumber officialRosterId')
+      : []
+    const storedIds = getStoredMemberIdentifiers([
+      ...storedMembers,
+      ...databaseRosterMembers.map((member) => member.toObject ? member.toObject() : member),
+      ...(!isDbConnected() ? listMembers() : []),
+    ])
+    const overrides = isDbConnected()
+      ? await MembershipNumberOverride.find({}).lean()
+      : []
+    const overrideMap = new Map(overrides.map((override) => [override._id, override.membershipNumber]))
+    if (!isDbConnected()) {
+      for (const rosterMember of defaultMembers) {
+        const override = getRosterMembershipNumberOverride(rosterMember.id)
+        if (override) overrideMap.set(rosterMember.id, override.membershipNumber)
+      }
+    }
+    const rosterMembers = defaultMembers
+      .filter((member) => !storedIds.has(member.id) && !deletedRosterMembers.includes(member.id))
+      .map((member) => ({
+        ...member,
+        membershipNumber: overrideMap.get(member.id) || member.membershipNumber,
+      }))
     const result = [...storedMembers, ...rosterMembers]
       .map((member) => publicMember(member, allMembersRequested))
       .sort(compareMembershipNumbers)
@@ -260,8 +297,15 @@ router.delete('/:id', authMiddleware, async (req, res) => {
       ) || null
     }
 
+    const override = isDbConnected()
+      ? await MembershipNumberOverride.findOne({ membershipNumber: memberId }).lean()
+      : null
     const rosterMember = defaultMembers.find((item) =>
-      item.id === memberId || item.id === String(member?.membershipNumber || '')
+      item.id === memberId
+      || item.id === String(member?.officialRosterId || '')
+      || item.id === String(member?.membershipNumber || '')
+      || item.id === override?._id
+      || item.id === getRosterMembershipNumberOverrideByNumber(memberId)
     )
     if (!member && !rosterMember) return res.status(404).json({ message: 'Member not found' })
 
@@ -275,6 +319,11 @@ router.delete('/:id', authMiddleware, async (req, res) => {
       } else {
         addDeletedRosterMember(rosterMember.id)
       }
+      if (isDbConnected()) {
+        await MembershipNumberOverride.deleteOne({ _id: rosterMember.id })
+      } else {
+        removeRosterMembershipNumberOverride(rosterMember.id)
+      }
     }
 
     if (isDbConnected() && member) {
@@ -286,6 +335,107 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     return res.json({ ok: true })
   } catch (err) {
     return res.status(500).json({ message: 'Failed to delete member' })
+  }
+})
+
+router.patch('/:id/membership-number', authMiddleware, async (req, res) => {
+  try {
+    const memberId = String(req.params.id || '')
+    const membershipNumber = normalizeMembershipNumber(req.body?.membershipNumber)
+    if (!membershipNumber) {
+      return res.status(400).json({ message: 'Enter a valid EC membership number, such as EC-021' })
+    }
+
+    let member = null
+    let override = null
+    if (isDbConnected()) {
+      if (/^[a-f\d]{24}$/i.test(memberId)) member = await Member.findById(memberId)
+      if (!member) member = await Member.findOne({ membershipNumber: memberId })
+      if (!member) member = await Member.findOne({ officialRosterId: memberId })
+      override = await MembershipNumberOverride.findOne({
+        $or: [{ _id: memberId }, { membershipNumber: memberId }],
+      })
+    } else {
+      member = listMembers().find((item) =>
+        [item.id, item._id, item.membershipNumber, item.email].some((value) => String(value || '') === memberId)
+      ) || null
+      const rosterId = getRosterMembershipNumberOverrideByNumber(memberId)
+      override = getRosterMembershipNumberOverride(rosterId || memberId)
+    }
+
+    const rosterMember = defaultMembers.find((item) =>
+      item.id === memberId
+      || item.id === String(member?.officialRosterId || '')
+      || item.id === String(member?.membershipNumber || '')
+      || item.id === String(override?._id || override?.rosterMemberId || '')
+    )
+    if (!member && !rosterMember) return res.status(404).json({ message: 'Member not found' })
+
+    if (isDbConnected()) {
+      const conflictingMember = await Member.findOne({ membershipNumber })
+      if (conflictingMember && (!member || String(conflictingMember._id) !== String(member._id))) {
+        return res.status(409).json({ message: 'That EC membership number is already assigned' })
+      }
+      const rosterOverrides = await MembershipNumberOverride.find({}).lean()
+      const rosterNumberOwner = defaultMembers.find((item) => {
+        const assignedNumber = rosterOverrides.find((entry) => entry._id === item.id)?.membershipNumber || item.id
+        return assignedNumber === membershipNumber && item.id !== rosterMember?.id
+      })
+      if (rosterNumberOwner) {
+        return res.status(409).json({ message: 'That EC membership number is already assigned' })
+      }
+      const conflictingOverride = rosterOverrides.find((item) => item.membershipNumber === membershipNumber)
+      if (conflictingOverride && (!rosterMember || conflictingOverride._id !== rosterMember.id)) {
+        return res.status(409).json({ message: 'That EC membership number is already assigned' })
+      }
+
+      if (member) {
+        member.membershipNumber = membershipNumber
+        if (rosterMember) member.officialRosterId = rosterMember.id
+        await member.save()
+        if (rosterMember) await MembershipNumberOverride.deleteOne({ _id: rosterMember.id })
+        await advanceMembershipSequence(membershipNumber)
+        return res.json(publicMember(member, true))
+      }
+
+      await MembershipNumberOverride.updateOne(
+        { _id: rosterMember.id },
+        { $set: { membershipNumber, updatedAt: new Date() } },
+        { upsert: true }
+      )
+      await advanceMembershipSequence(membershipNumber)
+      return res.json({ ...rosterMember, membershipNumber })
+    }
+
+    const duplicate = listMembers().find((item) =>
+      item !== member && String(item.membershipNumber || '').toUpperCase() === membershipNumber
+    )
+    const duplicateOverride = getRosterMembershipNumberOverrideByNumber(membershipNumber)
+    const rosterNumberOwner = defaultMembers.find((item) => {
+      const assignedNumber = getRosterMembershipNumberOverride(item.id)?.membershipNumber || item.id
+      return assignedNumber === membershipNumber && item.id !== rosterMember?.id
+    })
+    if (
+      duplicate
+      || rosterNumberOwner
+      || (duplicateOverride && (!rosterMember || duplicateOverride !== rosterMember.id))
+    ) {
+      return res.status(409).json({ message: 'That EC membership number is already assigned' })
+    }
+
+    if (member) {
+      member.membershipNumber = membershipNumber
+      if (rosterMember) member.officialRosterId = rosterMember.id
+      return res.json(publicMember(upsertMember(member), true))
+    }
+
+    setRosterMembershipNumberOverride(rosterMember.id, membershipNumber)
+    return res.json({ ...rosterMember, membershipNumber })
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'That EC membership number is already assigned' })
+    }
+    return res.status(500).json({ message: 'Failed to update EC membership number' })
   }
 })
 

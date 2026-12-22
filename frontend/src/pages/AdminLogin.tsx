@@ -8,6 +8,7 @@ export default function AdminLogin() {
   const navigate = useNavigate()
   const [email, setEmail] = useState(ADMIN_EMAIL)
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [resetMode, setResetMode] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -58,14 +59,27 @@ export default function AdminLogin() {
           {!resetMode && (
             <>
               <label htmlFor="admin-password">Admin password</label>
-              <input
-                id="admin-password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter admin password"
-                required
-              />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  id="admin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter admin password"
+                  autoComplete="current-password"
+                  required
+                  style={{ flex: 1 }}
+                />
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? 'Hide admin password' : 'Show admin password'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </>
           )}
 

@@ -16,6 +16,7 @@ const memberSchema = new mongoose.Schema({
   businessName: { type: String, default: '' },
   businessDescription: { type: String, default: '' },
   membershipNumber: { type: String, default: '' },
+  officialRosterId: { type: String, default: '' },
   paymentStatus: { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending' },
   officialRosterVersion: { type: String, default: '', select: false },
   confirmedAt: { type: Date },

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { isValidPhoneNumber } from 'react-phone-number-input'
 import { readProfilePhotoFile, registerMember } from '../services/mockService'
 import PhoneNumberInput from '../components/PhoneNumberInput'
@@ -24,6 +24,7 @@ const CHAPTERS = [
 ]
 
 export default function Register() {
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -37,7 +38,6 @@ export default function Register() {
   const [businessDescription, setBusinessDescription] = useState('')
   const [chapter, setChapter] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
 
   const handleProfilePhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget
@@ -84,7 +84,7 @@ export default function Register() {
           ? businessDescription
           : undefined,
       })
-      setSubmitted(true)
+      navigate('/payments?purpose=Membership+Fee')
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Could not register right now. Please try again later.')
     } finally {
@@ -108,15 +108,7 @@ export default function Register() {
         </div>
       </section>
 
-      {submitted ? (
-        <section className="card" role="status" aria-live="polite">
-          <h2>Registration received</h2>
-          <p>
-            Thank you for registering. Your details are pending membership payment confirmation and will appear in the public directory after an administrator confirms payment.
-          </p>
-          <Link className="btn secondary" to="/members">Browse the member directory</Link>
-        </section>
-      ) : <div className="card">
+      <div className="card">
       <form onSubmit={submit} className="dashboard-form">
         <label>Name</label>
         <input
@@ -262,7 +254,7 @@ export default function Register() {
           </button>
         </div>
       </form>
-      </div>}
+      </div>
     </div>
   )
 }
