@@ -41,7 +41,7 @@ test('registrations receive consecutive membership numbers and stay private unti
       email: 'invalid-link@example.com',
       chapter: 'Kampala',
       hasBusiness: true,
-      businessWebsite: 'javascript:alert(1)',
+      businessWebsite: 'safe.example\njavascript:alert(1)',
     }),
   })
   assert.equal(invalidBusinessLinkResponse.status, 400)
@@ -69,7 +69,7 @@ test('registrations receive consecutive membership numbers and stay private unti
       chapter: 'Kampala',
       hasBusiness: true,
       businessName: 'Test Trading',
-      businessWebsite: 'test-trading.example',
+      businessWebsite: 'test-trading.example\nsecond-site.example',
       socialMediaLinks: [
         'instagram.com/test-trading',
         'https://facebook.com/test-trading',
@@ -90,7 +90,7 @@ test('registrations receive consecutive membership numbers and stay private unti
   assert.equal(member.paymentStatus, 'pending')
   assert.equal(member.membershipNumber, 'EC-021')
   assert.equal(member.yearOfCompletion, '2012')
-  assert.equal(member.businessWebsite, 'https://test-trading.example/')
+  assert.equal(member.businessWebsite, 'https://test-trading.example/\nhttps://second-site.example/')
   assert.deepEqual(member.socialMediaLinks, [
     'https://instagram.com/test-trading',
     'https://facebook.com/test-trading',

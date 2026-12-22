@@ -482,7 +482,9 @@ export default function Dashboard() {
       hasBusiness: Boolean(member.hasBusiness || member.businessName || member.business),
       businessName: member.businessName || '',
       businessDescription: member.businessDescription || '',
-      businessWebsite: member.businessWebsite || '',
+      businessWebsite: Array.isArray(member.businessWebsite)
+        ? member.businessWebsite.join('\n')
+        : String(member.businessWebsite || ''),
       socialMediaLinks: Array.isArray(member.socialMediaLinks)
         ? member.socialMediaLinks.join('\n')
         : String(member.socialMediaLinks || ''),
@@ -1099,7 +1101,7 @@ export default function Dashboard() {
                       </div>
                       <div>
                         <label htmlFor="dashboard-member-business-website">Business website</label>
-                        <input id="dashboard-member-business-website" type="text" placeholder="Paste your website link" value={memberForm.businessWebsite} onChange={(event) => setMemberForm({ ...memberForm, businessWebsite: event.target.value })} />
+                        <textarea id="dashboard-member-business-website" rows={3} placeholder="Paste one or more website links, one per line" value={memberForm.businessWebsite} onChange={(event) => setMemberForm({ ...memberForm, businessWebsite: event.target.value })} />
                       </div>
                       <div>
                         <label htmlFor="dashboard-member-social-links">Social media links</label>
@@ -1212,7 +1214,7 @@ export default function Dashboard() {
                         </div>
                         <div>
                           <label htmlFor="edit-member-business-website">Business website</label>
-                          <input id="edit-member-business-website" type="text" placeholder="Paste your website link" value={memberEditForm.businessWebsite} onChange={(event) => setMemberEditForm({ ...memberEditForm, businessWebsite: event.target.value })} />
+                          <textarea id="edit-member-business-website" rows={3} placeholder="Paste one or more website links, one per line" value={memberEditForm.businessWebsite} onChange={(event) => setMemberEditForm({ ...memberEditForm, businessWebsite: event.target.value })} />
                         </div>
                         <div>
                           <label htmlFor="edit-member-social-links">Social media links</label>

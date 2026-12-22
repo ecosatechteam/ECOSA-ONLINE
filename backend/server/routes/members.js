@@ -109,8 +109,19 @@ function parseBusinessDetails(source) {
     return { value: { businessWebsite: '', socialMediaLinks: [], businessWhatsApp: '' } }
   }
 
-  const businessWebsite = normalizeExternalLink(source.businessWebsite)
-  if (businessWebsite === null) return { error: 'Enter a valid business website URL' }
+  const rawBusinessWebsites = Array.isArray(source.businessWebsite)
+    ? source.businessWebsite
+    : typeof source.businessWebsite === 'string'
+      ? source.businessWebsite.split(/\r?\n/)
+      : source.businessWebsite
+        ? [source.businessWebsite]
+        : []
+  const businessWebsites = rawBusinessWebsites
+    .map((website) => normalizeExternalLink(website))
+    .filter((website) => website !== '')
+  if (businessWebsites.some((website) => website === null)) {
+    return { error: 'Enter valid business website URLs, one per line' }
+  }
 
   const rawSocialLinks = Array.isArray(source.socialMediaLinks)
     ? source.socialMediaLinks
@@ -127,7 +138,7 @@ function parseBusinessDetails(source) {
     return { error: 'Enter a valid WhatsApp number with its country calling code' }
   }
 
-  return { value: { businessWebsite, socialMediaLinks: socialLinks, businessWhatsApp } }
+  return { value: { businessWebsite: businessWebsites.join('\n'), socialMediaLinks: socialLinks, businessWhatsApp } }
 }
 
 function publicMember(member, includeAdminFields = false) {

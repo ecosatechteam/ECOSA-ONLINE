@@ -38,6 +38,29 @@ function getExternalUrl(value: unknown) {
   }
 }
 
+function getBusinessWebsiteLinks(value: unknown) {
+  const rawLinks = Array.isArray(value)
+    ? value
+    : String(value || '').split(/\r?\n/)
+  const links = rawLinks.map(getExternalUrl).filter(Boolean)
+  return Array.from(new Set(links))
+}
+
+function getCompanyNameFromUrl(value: string) {
+  const hostname = new URL(value).hostname.toLowerCase().replace(/^www\./, '')
+  const hostnameParts = hostname.split('.')
+  const commonSubdomains = new Set(['shop', 'store', 'web', 'app', 'apps', 'portal', 'blog', 'mobile', 'm'])
+  while (hostnameParts.length > 1 && commonSubdomains.has(hostnameParts[0])) {
+    hostnameParts.shift()
+  }
+
+  return (hostnameParts[0] || 'business')
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(' ')
+}
+
 function getWhatsAppUrl(value: unknown) {
   const phone = String(value || '').trim()
   const match = phone.match(/^\+([1-9]\d{7,14})$/)
@@ -85,8 +108,16 @@ export function getSharedMemberDetails(member: any, includeSocialMediaLinks = fa
     { label: 'Business Description', value: member.businessDescription || 'Not provided' },
   ]
 
-  const businessWebsite = getExternalUrl(member.businessWebsite)
-  if (businessWebsite) details.push({ label: 'Business Website', value: businessWebsite, href: businessWebsite })
+  const businessWebsiteLinks = getBusinessWebsiteLinks(member.businessWebsite)
+  const businessName = String(member.businessName || member.business || '').trim()
+  businessWebsiteLinks.forEach((url, index) => {
+    const companyName = businessName || getCompanyNameFromUrl(url)
+    details.push({
+      label: businessWebsiteLinks.length > 1 ? `Business Website ${index + 1}` : 'Business Website',
+      value: `${companyName}: ${url}`,
+      href: url,
+    })
+  })
 
   if (includeSocialMediaLinks) {
     const rawSocialLinks = Array.isArray(member.socialMediaLinks)

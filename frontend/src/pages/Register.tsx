@@ -245,10 +245,10 @@ export default function Register() {
             />
 
             <label htmlFor="registration-business-website">Business website</label>
-            <input
+            <textarea
               id="registration-business-website"
-              type="text"
-              placeholder="Paste your website link"
+              rows={3}
+              placeholder="Paste one or more website links, one per line"
               value={businessWebsite}
               onChange={(e) => setBusinessWebsite(e.target.value)}
             />
